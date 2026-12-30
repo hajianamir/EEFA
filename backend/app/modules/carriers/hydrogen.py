@@ -6,6 +6,7 @@ efficiency (LHV) 66% (2023), SMR 76%, SMR+CCUS 69%; LH2 tanker boil-off
 H2 LHV 120 MJ/kg (33.33 kWh/kg), HHV 142 MJ/kg. ISO 19880 (fuelling), ISO/TS 19883 (quality).
 """
 from __future__ import annotations
+from typing import Any
 from .base import CarrierBase
 from .electricity import F
 
@@ -49,15 +50,15 @@ class HydrogenCarrier(CarrierBase):
         {"field": "production_efficiency", "min": 0.55, "max": 0.85, "unit": "", "message": "IEA GHR2024 LHV efficiencies: electrolysis 66%, SMR 76%, SMR+CCUS 69%."},
         {"field": "boiloff_pct_per_day", "min": 0.0, "max": 0.65, "unit": "%/day", "message": "IEA: LH2 terminal tanks 0.07%/day, tankers 0.60%/day."},
     ]
-    def baseline_consumption(self, v): return float(v.get("baseline_consumption_value", 0) or 0)
-    def project_consumption(self, v): return float(v.get("project_consumption_value", 0) or 0)
-    def technical_losses(self, v): return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
-    def emission_factor(self, v): return float(v.get("emission_factor_kg_per_kg", 0.5) or 0)
-    def energy_intensity(self, v):
+    def baseline_consumption(self, v: Any) -> Any: return float(v.get("baseline_consumption_value", 0) or 0)
+    def project_consumption(self, v: Any) -> Any: return float(v.get("project_consumption_value", 0) or 0)
+    def technical_losses(self, v: Any) -> Any: return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
+    def emission_factor(self, v: Any) -> Any: return float(v.get("emission_factor_kg_per_kg", 0.5) or 0)
+    def energy_intensity(self, v: Any) -> Any:
         # kWh input per kg delivered: LHV 33.33 / (prod_eff * downstream_eff)
         pe = float(v.get("production_efficiency", 0.66) or 0.66); se = float(v.get("storage_use_efficiency", 0.88) or 0.88)
         return 33.333 / (0.76 * 0.95), 33.333 / max(1e-9, pe * se)
-    def extras(self, v, ctx):
+    def extras(self, v: Any, ctx: Any) -> Any:
         pe = float(v.get("production_efficiency", 0.66) or 0.66); se = float(v.get("storage_use_efficiency", 0.88) or 0.88)
         r = float(v.get("boiloff_pct_per_day", 0.07) or 0) / 100.0; d = float(v.get("storage_days", 0) or 0)
         boiloff_loss = 1 - (1 - r) ** d

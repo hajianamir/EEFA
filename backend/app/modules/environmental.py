@@ -6,8 +6,8 @@ from typing import Any
 from .assumptions import tech, annual_generation_mwh
 from .valuation import lcoe
 
-def environmental(*, technology, capacity_kw, life_years=None, discount_rate=0.07, carbon_price_t=50.0,
-                  social_cost_t=50.0, water_price_m3=0.5, lcoe_value=None, embodied_mwh_per_kw=1.2) -> dict[str, Any]:
+def environmental(*, technology: Any, capacity_kw: Any, life_years: Any=None, discount_rate: Any=0.07, carbon_price_t: Any=50.0,
+                  social_cost_t: Any=50.0, water_price_m3: Any=0.5, lcoe_value: Any=None, embodied_mwh_per_kw: Any=1.2) -> dict[str, Any]:
     d = tech(technology); life = life_years or d["life"]
     gen1 = annual_generation_mwh(capacity_kw, d["cf"]); lifetime_gen = gen1 * life
     tco2 = lifetime_gen * d["gwp_kg_mwh"] / 1000.0
@@ -20,7 +20,7 @@ def environmental(*, technology, capacity_kw, life_years=None, discount_rate=0.0
             "epbt_years": epbt, "external_cost_usd_mwh": external_mwh, "social_lcoe_usd_mwh": lcoe_value + external_mwh,
             "lcoe_usd_mwh": lcoe_value, "gwp_kg_mwh": d["gwp_kg_mwh"], "water_m3_mwh": d["water_m3_mwh"]}
 
-def proforma(cashflow_result) -> dict[str, Any]:
+def proforma(cashflow_result: Any) -> dict[str, Any]:
     """Pro-forma statements. Phase A: prefers the real 3-statement output of
     finance.build_cashflow (income statement, cash-flow statement, balance
     sheet with per-period balance check); falls back to a derived view for

@@ -70,7 +70,7 @@ class LCOF(LevelizedMetricBase):
         {"field": "co2_cost_usd_t", "min": 20, "max": 700, "unit": "USD/t", "message": "Industrial/biogenic CO2 ~30–120 USD/t; DAC early plants 200–600+ USD/t (indicative)."},
     ]
 
-    def validate(self, v):
+    def validate(self, v: Any) -> Any:
         e, w = super().validate(v)
         if not v.get("carbon_source"): e.append("carbon_source is mandatory (dac / biogenic / industrial) — calculation blocked (B1.3).")
         if not v.get("allocation_method"): e.append("allocation_method is mandatory (energy / mass / economic) — multi-product allocation must never be silent (B10).")

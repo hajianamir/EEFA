@@ -75,7 +75,7 @@ class LCOW(LevelizedMetricBase):
         {"field": "capacity_factor", "min": 0.5, "max": 1.0, "unit": "", "message": "Utilisation has the greatest LCOW impact over plant life (WaterTAP3 pipe-parity)."},
     ]
 
-    def validate(self, v):
+    def validate(self, v: Any) -> Any:
         e, w = super().validate(v)
         src = v.get("source_type", "")
         if src == "seawater_swro":

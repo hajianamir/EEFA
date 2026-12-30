@@ -45,7 +45,7 @@ def methodology_registry() -> list[dict[str, Any]]:
     return list(_load_registry().get("methodologies") or [])
 
 
-def _methodology_record(methodology: str):
+def _methodology_record(methodology: str) -> Any:
     for rec in methodology_registry():
         if rec.get("methodology_id") == methodology:
             return rec
@@ -61,9 +61,9 @@ CCP_APPROVED_METHODOLOGIES = {
 EEFA_DEFAULT_BUFFER_PCT = 5.0  # percent (converted to fraction at resolution; API buffer_pct is a fraction)
 
 
-def carbon_credits(*, generation_mwh, baseline_ef_t_mwh, project_ef_t_mwh=0.0, leakage_t=0.0, additionality=True,
-                   uncertainty_pct=0.0, buffer_pct=None, methodology="VMR0017", removal_type="reduction",
-                   direct_measurement=None, removal_t=0.0) -> dict[str, Any]:
+def carbon_credits(*, generation_mwh: Any, baseline_ef_t_mwh: Any, project_ef_t_mwh: Any=0.0, leakage_t: Any=0.0, additionality: Any=True,
+                   uncertainty_pct: Any=0.0, buffer_pct: Any=None, methodology: Any="VMR0017", removal_type: Any="reduction",
+                   direct_measurement: Any=None, removal_t: Any=0.0) -> dict[str, Any]:
     """Net creditable tCO2e (ICVCM CCP-aligned guardrails).
 
     ``direct_measurement`` must be explicit (True/False) — None is blocked for
@@ -130,8 +130,8 @@ CBDC_STATES = ["draft", "validated", "escrowed", "settled", "reconciled", "audit
 _FORWARD = {s: CBDC_STATES[i + 1] if i + 1 < len(CBDC_STATES) else None for i, s in enumerate(CBDC_STATES)}
 
 
-def cbdc_settlement(credits_t, price_usd_t, buyer_cbdc_balance, seller="project", buyer="buyer", fee_pct=0.001,
-                    advance_to="settled") -> dict[str, Any]:
+def cbdc_settlement(credits_t: Any, price_usd_t: Any, buyer_cbdc_balance: Any, seller: Any="project", buyer: Any="buyer", fee_pct: Any=0.001,
+                    advance_to: Any="settled") -> dict[str, Any]:
     """CBDC settlement **simulation** as an explicit atomic state machine.
 
     draft → validated → escrowed → settled → reconciled → audited.
@@ -151,7 +151,7 @@ def cbdc_settlement(credits_t, price_usd_t, buyer_cbdc_balance, seller="project"
 
     ledger: list[dict[str, Any]] = []
 
-    def entry(state, payload, prev=None):
+    def entry(state: Any, payload: Any, prev: Any=None) -> Any:
         prev_hash = prev if prev is not None else (ledger[-1]["hash"] if ledger else "GENESIS")
         h = hashlib.sha256(f"{prev_hash}|{state}|{payload}".encode()).hexdigest()[:16]
         rec = {"hash": h, "prev_hash": prev_hash, "payload": payload, "state": state}
@@ -176,7 +176,7 @@ def cbdc_settlement(credits_t, price_usd_t, buyer_cbdc_balance, seller="project"
                 "total_cbdc_usd": amount, "credits_t": credits_t, "buyer_balance_after": buyer_after,
                 "escrow": None, "dvp": dvp, "reconciliation": None, "ledger": ledger}
     # validated
-    state = _FORWARD[state]
+    state = str(_FORWARD[state])  # draft -> validated is always a real transition (never the terminal None)
     history.append(state)
     entry(state, f"VALIDATED batch {token_id}: {credits_t} tCO2e at {price_usd_t} USD/t; buyer {buyer} balance {buyer_cbdc_balance} CBDC checked.")
     status = state
@@ -205,7 +205,7 @@ def cbdc_settlement(credits_t, price_usd_t, buyer_cbdc_balance, seller="project"
         dvp = {"atomic": True, "buyer_debit_usd": amount, "seller_credit_usd": gross,
                "platform_fee_usd": fee, "credits_delivered_t": credits_t}
         entry(state, f"DvP SETTLED atomically: {amount:.2f} CBDC {buyer}->{seller} (fee {fee:.2f}) vs {credits_t} credits {seller}->{buyer} (batch {token_id}).")
-        escrow = {**escrow, "released": True}
+        escrow = {**(escrow or {}), "released": True}
         status = state
     # reconciled
     if target_idx >= CBDC_STATES.index("reconciled") and state == "settled":

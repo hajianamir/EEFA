@@ -23,7 +23,7 @@ import json
 import logging
 import threading
 from datetime import datetime, timedelta, timezone
-from typing import Callable
+from typing import Any, Callable
 
 from sqlalchemy import select
 
@@ -33,7 +33,7 @@ from .core.models import OutboxEvent, ProcessedEvent
 
 logger = logging.getLogger("eefa.outbox")
 
-Handler = Callable[[dict], None]
+Handler = Callable[[dict[str, Any]], None]
 _SUBSCRIBERS: list[tuple[str, str, Handler]] = []
 _COUNTERS: dict[str, int] = {}
 _COUNTERS_LOCK = threading.Lock()
@@ -68,15 +68,15 @@ def _matches(pattern: str, event_type: str) -> bool:
     return pattern == event_type
 
 
-def _audit_trail_handler(payload: dict) -> None:
+def _audit_trail_handler(payload: dict[str, Any]) -> None:
     _count("audit_trail.deliveries")
 
 
-def _completed_handler(payload: dict) -> None:
+def _completed_handler(payload: dict[str, Any]) -> None:
     _count("calculations.completed")
 
 
-def _report_handler(payload: dict) -> None:
+def _report_handler(payload: dict[str, Any]) -> None:
     _count("reports.generated")
 
 
@@ -89,7 +89,7 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def dispatch_once(limit: int = 50) -> dict:
+def dispatch_once(limit: int = 50) -> dict[str, int]:
     """Deliver up to `limit` pending events. Returns delivery statistics."""
     settings = get_settings()
     now = datetime.now(timezone.utc)

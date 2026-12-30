@@ -75,6 +75,25 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - Single version truth: `backend/pyproject.toml` 1.4.0 feeds FastAPI/health/CLI; frontend package.json mirrors.
 - Tests: +16 Phase-B (auth, envelope, dispatcher, dead-letter, redaction, Alembic smoke, CLI version); legacy API tests migrated to real JWT logins. Suite 129 passed; ruff clean; import-linter 4/4 KEPT; coverage 84%. Milestone: `docs/milestones/phase-b-backend-hardening.md`.
 
+## 1.6.0 — 2026-12-30 (Phase D: standards & compliance, D29–D33)
+
+- **D29** Structured assumptions registry `docs/assumptions/assumptions.yaml`
+  (+ JSON schema): all 14 technologies and global constants with full
+  citations (standard, edition, locator, retrieved 2026-12-30); parity-tested
+  against the code registries — drift fails CI.
+- **D30** `docs/CLAIMS_MATRIX.md`: every user-facing claim mapped to
+  standard-implemented / labeled-heuristic / simulation evidence (3 rows
+  PARTIAL pending external environments).
+- **D31** `scripts/check_compliance.py` machine-verifiable compliance gate
+  (22 checks incl. live API probe + all quality gates) — exit 0.
+- **D32** Quality gates hardened: mypy --strict 0 errors across the entire
+  backend (was ~470 errors); bandit 0 findings; pip-audit clean except one
+  documented no-fix upstream CVE (pillow); coverage 84%.
+- **D33** `docs/BLOCKERS.md` (empty, gate-enforced), per-phase milestone
+  docs, `logs/test-loop.log` preserved.
+- Fixes: typed `Mapped` SQLAlchemy models (Column→Mapped, schema-identical),
+  B110 silent-pass sites now log, justified B311/B105 nosecs.
+
 ## 1.5.0 — 2026-12-30 (Phase C: frontend rebuild, D23–D28)
 - Mandated stack: Tailwind CSS v4 + shadcn/ui components on Radix (Slot/Label/Select/Switch/Tabs), TanStack Query + Table (v8 pinned), Plotly charts replacing Recharts on all six chart pages (dependency removed), react-hook-form + zod forms (login, LCOE with backend-mirrored ranges).
 - Design tokens (CSS variables, light/dark) drive the whole UI; WCAG 2.2 AA work: skip link, focus rings, 40px targets, labelled fields with describedby hints, chart text alternatives, aria-current/alerts.

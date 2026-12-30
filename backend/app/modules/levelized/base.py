@@ -7,7 +7,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any
 
-def F(key, label, unit, section, default, hint="", source="", mn=None, mx=None, step=None, options=None, alt_units=None):
+def F(key: Any, label: Any, unit: Any, section: Any, default: Any, hint: Any="", source: Any="", mn: Any=None, mx: Any=None, step: Any=None, options: Any=None, alt_units: Any=None) -> Any:
     d = {"key": key, "label": label, "unit": unit, "section": section, "default": default, "hint": hint, "source": source}
     if mn is not None: d["min"] = mn
     if mx is not None: d["max"] = mx
@@ -58,7 +58,7 @@ class LevelizedMetricBase(ABC):
             errors.append(f"{self.selector_key} is mandatory for {self.display_name}: select one of {opts}. Calculation blocked (B10).")
         elif self.presets and sel not in self.presets:
             errors.append(f"Unknown {self.selector_key} '{sel}' for {self.display_name}. Available: {sorted(self.presets)}")
-        def num(k):
+        def num(k: Any) -> Any:
             x = v.get(k); return float(x) if isinstance(x, (int, float)) else None
         for k in ("discount_rate",):
             x = num(k)

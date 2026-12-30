@@ -1,6 +1,6 @@
 """EEFA FastAPI application: API routes -> services (engine) -> repository (SQLite/Postgres-ready)."""
 from __future__ import annotations
-import json, uuid
+import json, logging, uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +23,7 @@ from .outbox import start_outbox_worker, stop_outbox_worker
 ROOT = Path(__file__).resolve().parent.parent
 REPORTS_DIR = ROOT / "reports"; REPORTS_DIR.mkdir(exist_ok=True)
 settings = get_settings()
+logger = logging.getLogger("eefa.main")
 configure_logging(settings.log_level)
 if not settings.jwt_secret:
     import logging as _logging
@@ -110,7 +111,8 @@ def login(body: LoginIn):
     user = repositories.authenticate(body.username, body.password)
     if user is None:
         raise HTTPException(401, "Invalid username or password")
-    return {"access_token": security.create_access_token(user["username"], user["role"]),
+    # token_type is the OAuth2 scheme literal, not a credential (bandit B105 false positive).
+    return {"access_token": security.create_access_token(user["username"], user["role"]),  # nosec B105
             "token_type": "bearer", "user": user}
 
 
@@ -358,7 +360,7 @@ def _carrier_savings_block(project: dict):
                      r["net_savings"], r["year1_savings_usd"], r["co2e_avoided_t"]) for r in agg["carriers"]]
             return rows, agg["totals"], agg["warnings"]
         except Exception:
-            pass
+            logger.debug("carrier-savings aggregation skipped in report rows; falling back to raw carrier_savings inputs", exc_info=True)
     cs = inp.get("carrier_savings") or {}
     if isinstance(cs, dict) and cs:
         rows = []

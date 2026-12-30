@@ -5,10 +5,11 @@ EER (Btu/Wh) = COP x 3.412. Standards: ISO 52000 (building energy performance),
 ASHRAE chiller/heat-pump standards, IEA district heating/cooling benchmarks.
 """
 from __future__ import annotations
+from typing import Any
 from .base import CarrierBase
 from .electricity import F
 
-def _fields(prefix_label, cons, price, punit, cop_b, cop_p, ef_default):
+def _fields(prefix_label: Any, cons: Any, price: Any, punit: Any, cop_b: Any, cop_p: Any, ef_default: Any) -> Any:
     return [
         F("baseline_consumption_value", f"Baseline {prefix_label} demand (thermal)", "GJ/yr", "baseline", cons, "Useful thermal energy delivered (post-conversion).", "Metering/design"),
         F("project_consumption_value", f"Project {prefix_label} demand (thermal)", "GJ/yr", "project", cons * 0.8, "After envelope/process/controls measures.", "Design"),
@@ -28,17 +29,17 @@ def _fields(prefix_label, cons, price, punit, cop_b, cop_p, ef_default):
 class HeatCoolingBase(CarrierBase):
     savings_driver = "thermal_kwh"
     monetization_rule = "thermal energy saved (kWh_th = GJ_th x 277.778) x tariff (USD/kWh_th equivalent)"
-    def driver_saved(self, v, ctx):
+    def driver_saved(self, v: Any, ctx: Any) -> Any:
         return {"driver": "thermal_kwh", "quantity": ctx["net_savings"] * 277.7778, "unit": "kWh_th"}
-    def baseline_consumption(self, v): return float(v.get("baseline_consumption_value", 0) or 0)
-    def project_consumption(self, v): return float(v.get("project_consumption_value", 0) or 0)
-    def technical_losses(self, v): return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
-    def emission_factor(self, v): return float(v.get("emission_factor_kg_per_gj", 0) or 0)
-    def energy_intensity(self, v):
+    def baseline_consumption(self, v: Any) -> Any: return float(v.get("baseline_consumption_value", 0) or 0)
+    def project_consumption(self, v: Any) -> Any: return float(v.get("project_consumption_value", 0) or 0)
+    def technical_losses(self, v: Any) -> Any: return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
+    def emission_factor(self, v: Any) -> Any: return float(v.get("emission_factor_kg_per_gj", 0) or 0)
+    def energy_intensity(self, v: Any) -> Any:
         # energy input per GJ thermal = 3.6 / COP (kWh per GJ at COP=1 is 277.8; per unit GJ: 1/COP GJ_in = 277.8/COP kWh)
         cb = float(v.get("cop_baseline", 1) or 1); cp = float(v.get("cop_project", 1) or 1)
         return 277.778 / cb, 277.778 / cp
-    def extras(self, v, ctx):
+    def extras(self, v: Any, ctx: Any) -> Any:
         cb = float(v.get("cop_baseline", 1) or 1); cp = float(v.get("cop_project", 1) or 1)
         return {"cop_baseline": cb, "cop_project": cp, "eer_project_btu_wh": round(cp * 3.412, 2),
                 "supply_temp_c": float(v.get("supply_temp_c", 0) or 0),

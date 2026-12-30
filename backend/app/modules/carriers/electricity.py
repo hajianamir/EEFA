@@ -1,8 +1,9 @@
 """Electricity carrier (A1.1): grid/self-generation savings with T&D losses."""
 from __future__ import annotations
+from typing import Any
 from .base import CarrierBase
 
-def F(key, label, unit, section, default, hint="", source="", mn=None, mx=None, step=None):
+def F(key: Any, label: Any, unit: Any, section: Any, default: Any, hint: Any="", source: Any="", mn: Any=None, mx: Any=None, step: Any=None) -> Any:
     d = {"key": key, "label": label, "unit": unit, "section": section, "default": default, "hint": hint, "source": source}
     if mn is not None: d["min"] = mn
     if mx is not None: d["max"] = mx
@@ -12,7 +13,7 @@ def F(key, label, unit, section, default, hint="", source="", mn=None, mx=None, 
 class ElectricityCarrier(CarrierBase):
     savings_driver = "energy_kwh"
     monetization_rule = "net electricity saved (kWh) x tariff (USD/kWh); canonical consumption tracked in MWh"
-    def driver_saved(self, v, ctx):
+    def driver_saved(self, v: Any, ctx: Any) -> Any:
         return {"driver": "energy_kwh", "quantity": ctx["net_savings"] * 1000.0, "unit": "kWh"}
     carrier_id = "electricity"; display_name = "Electricity"; icon = "⚡"; group = "Electricity"
     unit_canonical = "MWh"
@@ -38,11 +39,11 @@ class ElectricityCarrier(CarrierBase):
     ]
     range_checks = [{"field": "baseline_loss_rate", "min": 0.02, "max": 0.2, "unit": "", "message": "T&D losses typically 2–20% depending on network (IEA)."},
                     {"field": "emission_factor_t_mwh", "min": 0.0, "max": 1.2, "unit": "t/MWh", "message": "Grid EFs range ~0 (hydro/Nordic) to ~1.0 (coal-heavy)."}]
-    def baseline_consumption(self, v): return float(v.get("baseline_consumption_value", 0) or 0)
-    def project_consumption(self, v): return float(v.get("project_consumption_value", 0) or 0)
-    def technical_losses(self, v): return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
-    def emission_factor(self, v): return float(v.get("emission_factor_t_mwh", 0.23) or 0) * 1000.0
-    def extras(self, v, ctx):
+    def baseline_consumption(self, v: Any) -> Any: return float(v.get("baseline_consumption_value", 0) or 0)
+    def project_consumption(self, v: Any) -> Any: return float(v.get("project_consumption_value", 0) or 0)
+    def technical_losses(self, v: Any) -> Any: return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
+    def emission_factor(self, v: Any) -> Any: return float(v.get("emission_factor_t_mwh", 0.23) or 0) * 1000.0
+    def extras(self, v: Any, ctx: Any) -> Any:
         lb, lp = self.technical_losses(v)
         return {"avoided_generation_mwh": round(ctx["net_savings"] / max(1e-9, (1 - lp)), 3),
                 "td_loss_saved_mwh": round(ctx["baseline_consumption"] * lb - ctx["project_consumption"] * lp, 3),

@@ -12,7 +12,10 @@ import json
 import uuid
 from datetime import datetime, timezone
 
+from typing import Any
+
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from .core.db import session_scope
 from .core.models import AuditRow, OutboxEvent, Project, Scenario, User
@@ -25,7 +28,7 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-def redact(obj):
+def redact(obj: Any) -> Any:
     """Deep-copy with secret-shaped values replaced by '***' (D19 audit redaction)."""
     if isinstance(obj, dict):
         return {k: ("***" if any(m in str(k).lower() for m in _SECRET_MARKERS) else redact(v)) for k, v in obj.items()}
@@ -39,8 +42,8 @@ def _actor(actor: str) -> str:
     return user["username"] if user else (actor or "system")
 
 
-def emit_event(session, event_type: str, payload: dict, actor: str, action: str, entity: str,
-               before=None, idempotency_key: str | None = None) -> str:
+def emit_event(session: Session, event_type: str, payload: dict[str, Any], actor: str, action: str, entity: str,
+               before: Any = None, idempotency_key: str | None = None) -> str:
     """Insert OutboxEvent + AuditRow within the caller's transaction."""
     now = _now()
     event_id = str(uuid.uuid4())
@@ -54,14 +57,14 @@ def emit_event(session, event_type: str, payload: dict, actor: str, action: str,
     return event_id
 
 
-def emit(event_type: str, payload: dict, actor: str, action: str, entity: str, before=None) -> str:
+def emit(event_type: str, payload: dict[str, Any], actor: str, action: str, entity: str, before: Any = None) -> str:
     """Standalone emit (own transaction) — legacy call-site compatibility."""
     with session_scope() as s:
         return emit_event(s, event_type, payload, actor, action, entity, before=before)
 
 
 # --------------------------------------------------------------------- users
-def authenticate(username: str, password: str) -> dict | None:
+def authenticate(username: str, password: str) -> dict[str, Any] | None:
     with session_scope() as s:
         user = s.execute(select(User).where(User.username == username)).scalar_one_or_none()
         if user is None or not verify_password(password, user.password_hash):
@@ -69,7 +72,7 @@ def authenticate(username: str, password: str) -> dict | None:
         return {"username": user.username, "role": user.role}
 
 
-def create_user(username: str, role: str, password: str) -> dict:
+def create_user(username: str, role: str, password: str) -> dict[str, Any]:
     from .core.security import hash_password
     with session_scope() as s:
         if s.execute(select(User).where(User.username == username)).scalar_one_or_none() is not None:
@@ -80,7 +83,7 @@ def create_user(username: str, role: str, password: str) -> dict:
 
 
 # ------------------------------------------------------------------ projects
-def create_project(name: str, inputs: dict, actor: str) -> str:
+def create_project(name: str, inputs: dict[str, Any], actor: str) -> str:
     pid = str(uuid.uuid4())
     now = _now()
     payload = {"name": name, "inputs": inputs}
@@ -93,14 +96,14 @@ def create_project(name: str, inputs: dict, actor: str) -> str:
     return pid
 
 
-def list_projects() -> list[dict]:
+def list_projects() -> list[dict[str, Any]]:
     with session_scope() as s:
         rows = s.execute(select(Project).order_by(Project.created_at.desc())).scalars().all()
         return [{"id": r.id, "name": r.name, "payload": r.payload, "status": r.status,
                  "approved_by": r.approved_by, "created_at": r.created_at} for r in rows]
 
 
-def get_project(pid: str) -> dict | None:
+def get_project(pid: str) -> dict[str, Any] | None:
     with session_scope() as s:
         r = s.execute(select(Project).where(Project.id == pid)).scalar_one_or_none()
         if r is None:
@@ -120,7 +123,7 @@ def approve_project(pid: str, actor: str) -> bool:
         return True
 
 
-def add_scenario(pid: str, name: str, inputs: dict, actor: str) -> str | None:
+def add_scenario(pid: str, name: str, inputs: dict[str, Any], actor: str) -> str | None:
     sid = str(uuid.uuid4())
     with session_scope() as s:
         if s.execute(select(Project).where(Project.id == pid)).scalar_one_or_none() is None:
@@ -130,7 +133,7 @@ def add_scenario(pid: str, name: str, inputs: dict, actor: str) -> str | None:
     return sid
 
 
-def list_scenarios(pid: str) -> list[dict]:
+def list_scenarios(pid: str) -> list[dict[str, Any]]:
     with session_scope() as s:
         rows = s.execute(select(Scenario).where(Scenario.project_id == pid)
                          .order_by(Scenario.created_at)).scalars().all()
@@ -138,9 +141,9 @@ def list_scenarios(pid: str) -> list[dict]:
                  "project_id": r.project_id} for r in rows]
 
 
-def create_scenario_with_project(project_id: str | None, project_name: str, project_payload: dict,
-                                 scenario_name: str, scenario_payload: dict, actor: str,
-                                 events: list[tuple[str, dict, str, str]], scenario_id: str | None = None) -> tuple[str, str]:
+def create_scenario_with_project(project_id: str | None, project_name: str, project_payload: dict[str, Any],
+                                 scenario_name: str, scenario_payload: dict[str, Any], actor: str,
+                                 events: list[tuple[str, dict[str, Any], str, str]], scenario_id: str | None = None) -> tuple[str, str]:
     """Atomically create (project?) + scenario + events. Used by savings save."""
     sid = scenario_id or str(uuid.uuid4())
     now = _now()
@@ -160,8 +163,8 @@ def create_scenario_with_project(project_id: str | None, project_name: str, proj
     return pid, sid
 
 
-def create_standalone_scenario(project_id_str: str, name: str, payload: dict, actor: str,
-                               event_type: str, event_payload: dict, action: str, entity: str) -> str:
+def create_standalone_scenario(project_id_str: str, name: str, payload: dict[str, Any], actor: str,
+                               event_type: str, event_payload: dict[str, Any], action: str, entity: str) -> str:
     """Scenario under a synthetic project_id (levelized saves use 'levelized').
 
     Ensures the synthetic parent project exists so the FK
@@ -180,7 +183,7 @@ def create_standalone_scenario(project_id_str: str, name: str, payload: dict, ac
     return sid
 
 
-def get_scenario(scenario_id: str) -> dict | None:
+def get_scenario(scenario_id: str) -> dict[str, Any] | None:
     with session_scope() as s:
         r = s.execute(select(Scenario).where(Scenario.id == scenario_id)).scalar_one_or_none()
         if r is None:
@@ -190,14 +193,14 @@ def get_scenario(scenario_id: str) -> dict | None:
 
 
 # --------------------------------------------------------------------- audit
-def list_audit(limit: int = 100) -> list[dict]:
+def list_audit(limit: int = 100) -> list[dict[str, Any]]:
     with session_scope() as s:
         rows = s.execute(select(AuditRow).order_by(AuditRow.created_at.desc()).limit(limit)).scalars().all()
         return [{"id": r.id, "actor": r.actor, "action": r.action, "entity": r.entity,
                  "before": r.before, "after": r.after, "created_at": r.created_at} for r in rows]
 
 
-def list_outbox(limit: int = 100) -> list[dict]:
+def list_outbox(limit: int = 100) -> list[dict[str, Any]]:
     with session_scope() as s:
         rows = s.execute(select(OutboxEvent).order_by(OutboxEvent.created_at.desc()).limit(limit)).scalars().all()
         return [{"id": r.id, "event_type": r.event_type, "payload": r.payload, "created_at": r.created_at,
@@ -205,7 +208,7 @@ def list_outbox(limit: int = 100) -> list[dict]:
                  "published_at": r.published_at} for r in rows]
 
 
-def outbox_stats() -> dict:
+def outbox_stats() -> dict[str, Any]:
     with session_scope() as s:
         pending = s.execute(select(OutboxEvent).where(OutboxEvent.status == "pending")
                             .order_by(OutboxEvent.created_at.asc()).limit(1)).scalars().first()
@@ -221,7 +224,7 @@ def outbox_stats() -> dict:
         return {"unpublished": unpublished, "dead_letter": dead, "oldest_pending_lag_seconds": lag}
 
 
-def _count_pending(s) -> int:
+def _count_pending(s: Session) -> int:
     from sqlalchemy import func
     return int(s.execute(select(func.count()).select_from(OutboxEvent)
                          .where(OutboxEvent.status == "pending")).scalar_one() or 0)

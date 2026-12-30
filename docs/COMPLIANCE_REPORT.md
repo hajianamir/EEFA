@@ -121,3 +121,19 @@ Details: `docs/milestones/phase-c-frontend-rebuild.md`.
 2. **Auth**: JWT Bearer tokens + server-side RBAC (analyst/reviewer/manager/admin) since Phase B (v1.4.0) — `X-User-Role` headers carry no authority. Dev seed passwords/JWT fallback secret are local-only with loud warnings; production sets `EEFA_JWT_SECRET` + `EEFA_SEED_*_PASSWORD` (see `backend/.env.example`).
 3. **CBDC/carbon**: simulation with hash-chained ledger (no real chain/registry) — labelled in UI, manual and here.
 4. **Heavy libraries** (PyPSA, Sienna, Prophet, web3.py…): extension points with correct fallback algorithms shipped; justification in STANDARDS.md (brief §2 allows "or justify alternatives").
+
+
+## Phase D — standards & compliance (D29–D33) — v1.6.0
+
+| Req | Item | Status | Evidence |
+|---|---|---|---|
+| D29 | Structured citations: assumptions registry YAML+JSON-Schema; every tech parameter cited (standard, edition, locator, retrieved 2026-12-30); global constants (8760h, T₀/p₀, Szargut exergy 11 substances); parity test vs code | **FIXED** | `docs/assumptions/assumptions.yaml` (schema-validated), `docs/assumptions/assumptions.schema.json`, `test_d29_*` ×7 |
+| D30 | Claims matrix mapping every user-facing claim to STD-IMPL / LABELED-HEURISTIC / SIMULATION evidence; 3 rows honestly PARTIAL | **FIXED** | `docs/CLAIMS_MATRIX.md` (18 rows) |
+| D31 | Machine-verifiable compliance: `scripts/check_compliance.py` — 22 checks incl. registry parity, version truth, BLOCKERS, live API probe, all §7 gates; exit 0 | **FIXED** | gate output: 22/22 PASS (logs/test-loop.log) |
+| D32 | Quality gates: pytest+coverage≥70 (actual 84%), ruff clean, **mypy --strict 0 errors entire backend** (470→0; typed Mapped models), bandit 0, import-linter 4/4 KEPT, npm audit 0, pip-audit clean modulo 1 documented no-fix exception (pillow CVE-2026-137940, no fixed release exists) | **FIXED** | gate §D32 lines; exception waived explicitly in code with rationale |
+| D33 | Convergence: per-phase test-loop logs, BLOCKERS.md created empty and enforced; per-phase milestone docs | **FIXED** | `logs/test-loop.log`, `docs/milestones/phase-{a,b,c,d}-*.md`, `docs/BLOCKERS.md` |
+
+Phase-D fixes beyond the checklist: two silent except-pass sites now log
+(B110), seeded-RNG/token_type justified nosec (B311/B105), venv upgraded
+(pillow/setuptools), SQLAlchemy models converted Column→typed Mapped
+(schema-identical; Alembic 0001 untouched).

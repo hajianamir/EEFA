@@ -14,24 +14,26 @@ import logging
 import os
 import threading
 import uuid
+from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from typing import Any
 
-from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import Engine, create_engine, event
+from sqlalchemy.orm import Session, sessionmaker
 
 from .config import get_settings
 from .models import Base, User
 
 logger = logging.getLogger("eefa.db")
 
-_engine = None
-_SessionFactory = None
+_engine: Engine | None = None
+_SessionFactory: sessionmaker[Session] | None = None
 _initialized = False
 _init_lock = threading.Lock()
 
 
-def get_engine():
+def get_engine() -> Engine:
     global _engine, _SessionFactory
     if _engine is None:
         settings = get_settings()
@@ -42,7 +44,7 @@ def get_engine():
         _engine = create_engine(url, connect_args=connect_args, pool_pre_ping=True, future=True)
         if url.startswith("sqlite"):
             @event.listens_for(_engine, "connect")
-            def _sqlite_pragmas(dbapi_connection, _record):
+            def _sqlite_pragmas(dbapi_connection: Any, _record: Any) -> None:
                 cur = dbapi_connection.cursor()
                 cur.execute("PRAGMA journal_mode=WAL")
                 cur.execute("PRAGMA busy_timeout=5000")
@@ -52,7 +54,7 @@ def get_engine():
     return _engine
 
 
-def _ensure_initialized():
+def _ensure_initialized() -> None:
     """Run init_db() once (also covers TestClient-without-lifespan usage)."""
     global _initialized
     if _initialized:
@@ -64,7 +66,7 @@ def _ensure_initialized():
 
 
 @contextmanager
-def session_scope():
+def session_scope() -> Iterator[Session]:
     """Transactional session: commit on success, rollback on error."""
     _ensure_initialized()
     global _SessionFactory
@@ -81,7 +83,7 @@ def session_scope():
         session.close()
 
 
-def reset_engine_for_tests():
+def reset_engine_for_tests() -> None:
     """Drop cached engine (test suites set EEFA_DB before import; this guards
     against engine reuse across differently-configured imports in one process)."""
     global _engine, _SessionFactory, _initialized

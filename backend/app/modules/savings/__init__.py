@@ -13,8 +13,9 @@ from ..carriers import get_carrier
 
 # --- legacy simple savings (kept for backward compatibility) ----------------
 CARRIERS = ["water", "electricity", "gas", "heat", "cooling"]
-def carrier_savings(baseline: dict, project: dict, prices: dict) -> dict[str, Any]:
-    out, total = {}, 0.0
+def carrier_savings(baseline: dict[str, Any], project: dict[str, Any], prices: dict[str, Any]) -> dict[str, Any]:
+    out: dict[str, Any] = {}
+    total = 0.0
     for c in CARRIERS:
         b, p, pr = float(baseline.get(c, 0)), float(project.get(c, 0)), float(prices.get(c, 0))
         saved = b - p; money = saved * pr; total += money
@@ -32,7 +33,8 @@ def _finance_key(carrier_id: str) -> str:
 
 def aggregate_savings(items: list[dict[str, Any]], carbon_price_usd_t: float = 50.0) -> dict[str, Any]:
     """items: [{carrier_id, values:{...}}]. Returns breakdown + finance/carbon/VALCOE coupling."""
-    results, finance_ready = [], {}
+    results: list[Any] = []
+    finance_ready: dict[str, Any] = {}
     total_pv = total_year1 = total_capex = total_co2e_t = 0.0
     elec_saved_mwh = elec_kwh_saved = 0.0
     max_years = 0

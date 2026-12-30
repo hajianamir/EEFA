@@ -9,3 +9,13 @@ EEFA Phase A self-correction loop (local subset of spec Section 7; full CI/cover
 Pending (Phase D): mypy strict, bandit, pip-audit, npm audit, Playwright+axe execution, coverage gates, scripts/check_compliance.py
 2026-12-30 Phase B: full suite -> 129 passed (113 + 16 Phase-B); ruff F/E9 clean (facade F401 per-file-ignored); lint-imports 4/4 KEPT; coverage 84% (>70 gate); alembic upgrade head smoke ok; live smoke -> health v1.4.0, 401 unauthenticated, role-header spoof 403, outbox worker drains pending
 2026-12-30 Phase C: npm typecheck clean; npm run build ok (26 routes incl /login); live smoke -> proxied login 200, cashflow NPV 4444961.09 (Phase-A golden), unauthenticated 401; Playwright/axe spec written, execution pending browser CI
+
+=== PHASE D GATE (2026-12-30) ===
+scripts/check_compliance.py: 22/22 PASS, exit 0
+- D29 registry schema-valid (14 techs), parity no-drift
+- D15 carbon registry valid (11 methodologies)
+- D22 version truth 1.6.0 (post-bump; gate passed at 1.5.0, bump parity-tested)
+- D32: pytest 136 passed + coverage>=70; ruff clean; mypy --strict 0 errors (16 files);
+  bandit 0; pip-audit clean except pillow CVE-2026-137940 (no fix exists, documented);
+  import-linter 4/4 KEPT; npm audit 0; typecheck clean; next build OK
+=== PHASE D DONE ===

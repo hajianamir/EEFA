@@ -8,6 +8,7 @@ maintained systems, target <10%. ISO 11011 (assessment), ISO 8573 (quality).
 Savings levers: leak repair, pressure reduction, VSD, heat recovery, sizing, storage.
 """
 from __future__ import annotations
+from typing import Any
 from .base import CarrierBase
 from .electricity import F
 
@@ -46,29 +47,29 @@ class CompressedAirCarrier(CarrierBase):
         {"field": "baseline_specific_power", "min": 5.0, "max": 9.0, "unit": "kW/(m3/min)", "message": "DOE full-load bands at 100 psig: 5.3–6.0 (2-stage screw) to 7.8–8.5 (single-acting recip.) kW/(m3/min)."},
         {"field": "baseline_leakage_rate", "min": 0.05, "max": 0.35, "unit": "", "message": "DOE: leaks waste 20–30% in poorly maintained systems; well-maintained target <10%."},
     ]
-    def _energy_kwh(self, useful_nm3, leak_rate, sp):
+    def _energy_kwh(self, useful_nm3: Any, leak_rate: Any, sp: Any) -> Any:
         produced = useful_nm3 / max(1e-9, 1 - leak_rate)
         # SP kW per (m3/min): energy per produced m3 = SP/60 kWh/m3
         return produced * sp / 60.0, produced
-    def baseline_consumption(self, v):
+    def baseline_consumption(self, v: Any) -> Any:
         e, _ = self._energy_kwh(float(v.get("baseline_consumption_value", 0) or 0), float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("baseline_specific_power", 0) or 0))
         return float(v.get("baseline_consumption_value", 0) or 0)
-    def project_consumption(self, v): return float(v.get("project_consumption_value", 0) or 0)
-    def technical_losses(self, v): return float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("project_leakage_rate", 0) or 0)
-    def energy_intensity(self, v):
+    def project_consumption(self, v: Any) -> Any: return float(v.get("project_consumption_value", 0) or 0)
+    def technical_losses(self, v: Any) -> Any: return float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("project_leakage_rate", 0) or 0)
+    def energy_intensity(self, v: Any) -> Any:
         lb = float(v.get("baseline_leakage_rate", 0) or 0); lp = float(v.get("project_leakage_rate", 0) or 0)
         return float(v.get("baseline_specific_power", 0) or 0) / 60.0 / max(1e-9, 1 - lb), float(v.get("project_specific_power", 0) or 0) / 60.0 / max(1e-9, 1 - lp)
-    def emission_factor(self, v):
+    def emission_factor(self, v: Any) -> Any:
         ei_p = self.energy_intensity(v)[1]
         return ei_p * float(v.get("emission_factor_kg_kwh", 0.23) or 0)
-    def _energies(self, v, ctx):
+    def _energies(self, v: Any, ctx: Any) -> Any:
         eb, _ = self._energy_kwh(ctx["baseline_consumption"], float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("baseline_specific_power", 0) or 0))
         ep, _ = self._energy_kwh(ctx["project_consumption"], float(v.get("project_leakage_rate", 0) or 0), float(v.get("project_specific_power", 0) or 0))
         return eb, ep
-    def driver_saved(self, v, ctx):
+    def driver_saved(self, v: Any, ctx: Any) -> Any:
         eb, ep = self._energies(v, ctx)
         return {"driver": "energy_kwh", "quantity": eb - ep, "unit": "kWh"}
-    def monetize_year1(self, v, ctx):
+    def monetize_year1(self, v: Any, ctx: Any) -> Any:
         # D9: compressed-air savings are ELECTRICITY savings. The driver is kWh
         # (compressor energy baseline - project, incl. leakage via produced
         # air), never Nm3 x electricity price. Dimensionally wrong products
@@ -76,11 +77,11 @@ class CompressedAirCarrier(CarrierBase):
         eb, ep = self._energies(v, ctx)
         price = float(v.get("electricity_tariff_usd_kwh", 0.0) or 0.0)
         return (eb - ep) * price
-    def co2e_avoided_t(self, v, ctx):
+    def co2e_avoided_t(self, v: Any, ctx: Any) -> Any:
         # D8: Nm3 saved -> produced-air difference -> kWh saved -> kgCO2e.
         eb, ep = self._energies(v, ctx)
         return (eb - ep) * float(v.get("emission_factor_kg_kwh", 0.0) or 0.0) / 1000.0
-    def extras(self, v, ctx):
+    def extras(self, v: Any, ctx: Any) -> Any:
         eb, prod_b = self._energy_kwh(ctx["baseline_consumption"], float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("baseline_specific_power", 0) or 0))
         ep, prod_p = self._energy_kwh(ctx["project_consumption"], float(v.get("project_leakage_rate", 0) or 0), float(v.get("project_specific_power", 0) or 0))
         return {"compressor_energy_kwh_yr": {"baseline": round(eb, 1), "project": round(ep, 1), "saved": round(eb - ep, 1)},

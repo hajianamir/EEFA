@@ -64,7 +64,7 @@ def annual_generation_mwh(capacity_kw: float, cf: float) -> float:
     return capacity_kw * cf * 8760.0 / 1000.0
 
 
-def _validate_common(capex_kw, cf, life, discount_rate, capacity_kw):
+def _validate_common(capex_kw: Any, cf: Any, life: Any, discount_rate: Any, capacity_kw: Any) -> Any:
     if capex_kw < 0:
         raise ValueError("capex_kw must be >= 0")
     if not (0 < cf <= 1):
@@ -77,8 +77,8 @@ def _validate_common(capex_kw, cf, life, discount_rate, capacity_kw):
         raise ValueError("capacity_kw must be > 0")
 
 
-def lcoe(*, capex_kw, fixed_om_kw=0.0, var_om_mwh=0.0, fuel_mwh=0.0, cf, life=25, discount_rate=0.07,
-         carbon_price_t=0.0, emission_t_mwh=0.0, decommissioning_kw=0.0, degradation=0.0, capacity_kw=1000.0) -> float:
+def lcoe(*, capex_kw: Any, fixed_om_kw: Any=0.0, var_om_mwh: Any=0.0, fuel_mwh: Any=0.0, cf: Any, life: Any=25, discount_rate: Any=0.07,
+         carbon_price_t: Any=0.0, emission_t_mwh: Any=0.0, decommissioning_kw: Any=0.0, degradation: Any=0.0, capacity_kw: Any=1000.0) -> float:
     """Screening LCOE (USD/MWh): OECD-NEA/EPRI discounted-cost / discounted-generation, pre-tax, pre-financing."""
     _validate_common(capex_kw, cf, life, discount_rate, capacity_kw)
     num = den = 0.0
@@ -97,12 +97,12 @@ def lcoe(*, capex_kw, fixed_om_kw=0.0, var_om_mwh=0.0, fuel_mwh=0.0, cf, life=25
     return num / den if den else float("nan")
 
 
-def lcoe_screening(**kw) -> float:
+def lcoe_screening(**kw: Any) -> float:
     """Explicit alias for the screening LCOE (same numerics as lcoe())."""
     return lcoe(**kw)
 
 
-def lcoe_for_technology(key: str, discount_rate=0.07, carbon_price_t=0.0, **over) -> dict[str, Any]:
+def lcoe_for_technology(key: str, discount_rate: Any=0.07, carbon_price_t: Any=0.0, **over: Any) -> dict[str, Any]:
     d = tech(key)
     d.update(over)
     v = lcoe(capex_kw=d["capex_kw"], fixed_om_kw=d["fixed_om_kw"], var_om_mwh=d["var_om_mwh"], fuel_mwh=d["fuel_mwh"],
@@ -115,11 +115,11 @@ def lcoe_for_technology(key: str, discount_rate=0.07, carbon_price_t=0.0, **over
             "standards_claim": None}
 
 
-def lcoe_bankable(*, capex_kw, fixed_om_kw=0.0, var_om_mwh=0.0, fuel_mwh=0.0, cf, life=25, discount_rate=0.07,
-                  tax_rate=0.0, depreciation_years=None, debt_fraction=0.0, debt_rate=0.05, debt_tenor_years=15,
-                  cost_escalation=0.0, fuel_escalation=None, revenue_escalation=0.0,
-                  carbon_price_t=0.0, emission_t_mwh=0.0, decommissioning_kw=0.0, salvage_pct_capex=0.0,
-                  degradation=0.0, capacity_kw=1000.0, construction_years=0) -> dict[str, Any]:
+def lcoe_bankable(*, capex_kw: Any, fixed_om_kw: Any=0.0, var_om_mwh: Any=0.0, fuel_mwh: Any=0.0, cf: Any, life: Any=25, discount_rate: Any=0.07,
+                  tax_rate: Any=0.0, depreciation_years: Any=None, debt_fraction: Any=0.0, debt_rate: Any=0.05, debt_tenor_years: Any=15,
+                  cost_escalation: Any=0.0, fuel_escalation: Any=None, revenue_escalation: Any=0.0,
+                  carbon_price_t: Any=0.0, emission_t_mwh: Any=0.0, decommissioning_kw: Any=0.0, salvage_pct_capex: Any=0.0,
+                  degradation: Any=0.0, capacity_kw: Any=1000.0, construction_years: Any=0) -> dict[str, Any]:
     """Post-tax, levered (bankable) LCOE in USD/MWh (year-1 price basis).
 
     Solves for the energy price p such that levered equity NPV at
@@ -188,7 +188,7 @@ def lcoe_bankable(*, capex_kw, fixed_om_kw=0.0, var_om_mwh=0.0, fuel_mwh=0.0, cf
             if y == life_i:
                 eq_cf += salvage_pct_capex * capex_total - decommissioning_kw * capacity_kw
             npv_eq += eq_cf / (1 + discount_rate) ** y
-        return npv_eq
+        return float(npv_eq)
 
     lo, hi = 0.0, 1.0
     flo = equity_npv(lo)
@@ -222,16 +222,16 @@ def lcoe_bankable(*, capex_kw, fixed_om_kw=0.0, var_om_mwh=0.0, fuel_mwh=0.0, cf
     }
 
 
-def capacity_value_mwh(capacity_credit, capacity_price_kw_yr, cf) -> float:
+def capacity_value_mwh(capacity_credit: Any, capacity_price_kw_yr: Any, cf: Any) -> float:
     if not (0 < cf <= 1):
         raise ValueError("capacity factor must be in (0,1]")
-    return capacity_credit * capacity_price_kw_yr / (cf * 8760.0 / 1000.0)
+    return float(capacity_credit * capacity_price_kw_yr / (cf * 8760.0 / 1000.0))
 
 
-def valcoe(lcoe_value, *, energy_value_x, energy_value_system, capacity_credit_x, capacity_credit_system,
-           capacity_price_kw_yr, cf, flexibility_x=None, flexibility_system=None,
-           flexibility_value_x_usd_mwh=None, flexibility_value_system_usd_mwh=None,
-           renewable_share=0.3, peaking_capex_kw=800.0, peaking_life=25, discount_rate=0.07) -> dict[str, Any]:
+def valcoe(lcoe_value: Any, *, energy_value_x: Any, energy_value_system: Any, capacity_credit_x: Any, capacity_credit_system: Any,
+           capacity_price_kw_yr: Any, cf: Any, flexibility_x: Any=None, flexibility_system: Any=None,
+           flexibility_value_x_usd_mwh: Any=None, flexibility_value_system_usd_mwh: Any=None,
+           renewable_share: Any=0.3, peaking_capex_kw: Any=800.0, peaking_life: Any=25, discount_rate: Any=0.07) -> dict[str, Any]:
     """IEA VALCOE structure: LCOE + (E_sys−E_x) + (C_sys−C_x) + (F_sys−F_x).
 
     If absolute flexibility values (USD/MWh from a system study) are supplied
@@ -269,11 +269,11 @@ def valcoe(lcoe_value, *, energy_value_x, energy_value_system, capacity_credit_x
             "citations": {"iea_valcoe": "IEA/OECD-NEA, Projected Costs of Generating Electricity (VALCOE methodology): https://www.iea.org/reports/projected-costs-of-generating-electricity-2020"}}
 
 
-def firm_lcoe(base_lcoe_value, *, storage_capex_kw=0.0, storage_life=15, overbuild_factor=1.0,
-              complementarity_discount=0.0, discount_rate=0.07, cf=0.2,
-              firm_energy_mwh_yr=None, base_generation_mwh_yr=None, residual_deficit_mwh_yr=None,
-              storage_capex_kwh=None, storage_duration_h=4.0, storage_cycles_per_year=250.0,
-              round_trip_efficiency=0.85, charging_price_mwh=None) -> dict[str, Any]:
+def firm_lcoe(base_lcoe_value: Any, *, storage_capex_kw: Any=0.0, storage_life: Any=15, overbuild_factor: Any=1.0,
+              complementarity_discount: Any=0.0, discount_rate: Any=0.07, cf: Any=0.2,
+              firm_energy_mwh_yr: Any=None, base_generation_mwh_yr: Any=None, residual_deficit_mwh_yr: Any=None,
+              storage_capex_kwh: Any=None, storage_duration_h: Any=4.0, storage_cycles_per_year: Any=250.0,
+              round_trip_efficiency: Any=0.85, charging_price_mwh: Any=None) -> dict[str, Any]:
     """Firm LCOE. With firming inputs, a simplified annual-energy firming model:
     storage energy capacity is sized to cycle the residual deficit energy
     (``residual_deficit_mwh_yr``) at ``storage_cycles_per_year``; storage CAPEX
@@ -322,9 +322,9 @@ def firm_lcoe(base_lcoe_value, *, storage_capex_kw=0.0, storage_life=15, overbui
                          "Supply firm_energy_mwh_yr/residual_deficit_mwh_yr/storage_capex_kwh for the simplified firming model."]}
 
 
-def lcos(*, capex_kwh, fom_kwh_yr=2.0, cycles_per_year=300, depth_of_discharge=0.9, round_trip_efficiency=0.88,
-         charging_price_mwh=40.0, life=15, discount_rate=0.07, var_om_mwh=1.0, augmentation_kwh_yr=0.0,
-         degradation_pct_yr=0.0, replacement_year=None, replacement_cost_usd_kwh=0.0) -> dict[str, Any]:
+def lcos(*, capex_kwh: Any, fom_kwh_yr: Any=2.0, cycles_per_year: Any=300, depth_of_discharge: Any=0.9, round_trip_efficiency: Any=0.88,
+         charging_price_mwh: Any=40.0, life: Any=15, discount_rate: Any=0.07, var_om_mwh: Any=1.0, augmentation_kwh_yr: Any=0.0,
+         degradation_pct_yr: Any=0.0, replacement_year: Any=None, replacement_cost_usd_kwh: Any=0.0) -> dict[str, Any]:
     """LCOS (USD/MWh discharged), discounted formulation:
     PV(all costs per kWh of capacity) / PV(discharged energy per kWh), with
     annual throughput degradation, an optional full replacement battery in

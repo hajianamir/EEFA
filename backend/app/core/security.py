@@ -14,22 +14,24 @@ import hashlib
 import hmac
 import secrets
 from contextvars import ContextVar
+from typing import Any
 from datetime import datetime, timedelta, timezone
 
 import jwt
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
+from starlette.responses import Response
 
 from .config import get_settings
 from .errors import error_body
 
 ROLES = ("analyst", "reviewer", "manager", "admin")
 
-current_user_var: ContextVar[dict | None] = ContextVar("eefa_current_user", default=None)
+current_user_var: ContextVar[dict[str, Any] | None] = ContextVar("eefa_current_user", default=None)
 
 
-def get_current_user() -> dict | None:
+def get_current_user() -> dict[str, Any] | None:
     return current_user_var.get()
 
 
@@ -60,13 +62,13 @@ def create_access_token(username: str, role: str) -> str:
     return jwt.encode(payload, settings.effective_jwt_secret, algorithm=settings.jwt_algorithm)
 
 
-def decode_access_token(token: str) -> dict:
+def decode_access_token(token: str) -> dict[str, Any]:
     settings = get_settings()
     return jwt.decode(token, settings.effective_jwt_secret,
                       algorithms=[settings.jwt_algorithm])
 
 
-def require_role(_ignored_role_header, allowed: list[str]) -> dict:
+def require_role(_ignored_role_header: Any, allowed: list[str]) -> dict[str, Any]:
     """Authorize from the verified JWT claims (contextvar set by middleware).
 
     The first argument is accepted for call-site compatibility but ignored:
@@ -94,7 +96,7 @@ _STREAM_PATHS = {"/api/monte-carlo/stream", "/api/v1/monte-carlo/stream"}
 class AuthMiddleware(BaseHTTPMiddleware):
     """Require a valid JWT on every /api/* route except the whitelist."""
 
-    async def dispatch(self, request: Request, call_next):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         path = request.url.path
         if request.method == "OPTIONS" or path in _AUTH_WHITELIST_EXACT or not path.startswith("/api"):
             return await call_next(request)

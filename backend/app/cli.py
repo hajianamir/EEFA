@@ -31,7 +31,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 @db_app.command("upgrade")
-def db_upgrade():
+def db_upgrade() -> None:
     """Run Alembic migrations to head (PostgreSQL primary, SQLite fallback)."""
     from alembic import command
     from alembic.config import Config
@@ -44,21 +44,21 @@ def db_upgrade():
 
 
 @db_app.command("seed")
-def db_seed():
+def db_seed() -> None:
     """Create schema if absent and seed RBAC users (dev/startup path)."""
     init_db(seed=True)
     typer.echo(f"Seeded. Database: {get_settings().database_display}")
 
 
 @db_app.command("url")
-def db_url():
+def db_url() -> None:
     """Print the configured database URL with credentials redacted."""
     typer.echo(get_settings().database_display)
 
 
 @user_app.command("create")
 def user_create(username: str, role: str,
-                password: str = typer.Option("", help="Password; prompts if empty (or set EEFA_CLI_USER_PASSWORD).")):
+                password: str = typer.Option("", help="Password; prompts if empty (or set EEFA_CLI_USER_PASSWORD).")) -> None:
     """Create a user with role analyst|reviewer|manager|admin."""
     if role not in ("analyst", "reviewer", "manager", "admin"):
         raise typer.BadParameter("role must be one of analyst, reviewer, manager, admin")
@@ -68,7 +68,7 @@ def user_create(username: str, role: str,
 
 
 @outbox_app.command("stats")
-def outbox_stats():
+def outbox_stats() -> None:
     """Show outbox pending/dead-letter counts and oldest pending lag."""
     stats = repositories.outbox_stats()
     typer.echo(f"pending={stats['unpublished']} dead_letter={stats['dead_letter']} "
@@ -77,7 +77,7 @@ def outbox_stats():
 
 
 @outbox_app.command("dispatch")
-def outbox_dispatch():
+def outbox_dispatch() -> None:
     """Run one dispatch cycle (deliver pending events to subscribers)."""
     result = dispatch_once(limit=100)
     typer.echo(f"delivered={result['delivered']} retried={result['retried']} "
@@ -85,7 +85,7 @@ def outbox_dispatch():
 
 
 @app.command("version")
-def version():
+def version() -> None:
     """Print the EEFA version (single truth: backend/pyproject.toml)."""
     typer.echo(get_settings().version)
 

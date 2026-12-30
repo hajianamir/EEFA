@@ -117,13 +117,13 @@ class CarrierBase(ABC):
         supplied, else net_savings x tariff_year1 (driver = canonical unit)."""
         tiers = v.get("tiers") if isinstance(v.get("tiers"), list) and v.get("tiers") else None
         if tiers:
-            return tiered_cost(ctx["baseline_consumption"], tiers) - tiered_cost(ctx["project_consumption"], tiers)
-        return ctx["net_savings"] * float(v.get("tariff_year1", 0.0) or 0.0)
+            return float(tiered_cost(ctx["baseline_consumption"], tiers) - tiered_cost(ctx["project_consumption"], tiers))
+        return float(ctx["net_savings"] * float(v.get("tariff_year1", 0.0) or 0.0))
 
     def co2e_avoided_t(self, v: dict[str, Any], ctx: dict[str, Any]) -> float:
         """Avoided emissions in tonnes. Default: net_savings x EF(kg/canonical unit)/1000
         (correct only when EF is per canonical driver unit; override otherwise)."""
-        return ctx["net_savings"] * ctx["emission_factor_kg_per_unit"] / 1000.0
+        return float(ctx["net_savings"] * ctx["emission_factor_kg_per_unit"] / 1000.0)
 
     def extras(self, v: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         return {}
@@ -131,7 +131,7 @@ class CarrierBase(ABC):
     def validate(self, v: dict[str, Any]) -> tuple[list[str], list[str]]:
         """Returns (errors, warnings). Errors block; warnings recorded in trace/report appendix (A11)."""
         errors, warnings = [], []
-        def num(k):
+        def num(k: Any) -> Any:
             x = v.get(k); return float(x) if isinstance(x, (int, float)) else None
         for k in ("baseline_consumption_value", "project_consumption_value", "baseline_consumption", "project_consumption"):
             x = num(k)
@@ -182,7 +182,7 @@ class CarrierBase(ABC):
         # (volume effect included; previously only the intensity difference x
         # project volume was counted, missing the volume-driven savings).
         energy_b = ei_b * base_cons; energy_p = ei_p * proj_cons; energy_saved = energy_b - energy_p
-        ctx = {"baseline_consumption": base_cons, "project_consumption": proj_cons, "gross_savings": gross,
+        ctx: dict[str, Any] = {"baseline_consumption": base_cons, "project_consumption": proj_cons, "gross_savings": gross,
                "loss_adjustment": loss_adj, "net_savings": net,
                "emission_factor_kg_per_unit": ef,
                "baseline_energy_intensity_kwh_per_unit": ei_b, "project_energy_intensity_kwh_per_unit": ei_p,
@@ -191,11 +191,11 @@ class CarrierBase(ABC):
         # the dimensionally correct product; the base class never multiplies a
         # canonical-unit quantity by an incompatible tariff itself.
         year1 = self.monetize_year1(v, ctx)
-        driver = self.driver_saved(v, ctx)
+        driver_info = self.driver_saved(v, ctx)
         co2e_t = self.co2e_avoided_t(v, ctx)
-        ctx["year1_savings_usd"] = year1; ctx["driver_saved"] = driver
-        if year1 == 0 and (driver["quantity"] or 0) not in (0, 0.0):
-            warnings.append(f"No monetisation price supplied for driver '{driver.get('driver')}' ({self.monetization_rule}); year1_savings_usd = 0.")
+        ctx["year1_savings_usd"] = year1; ctx["driver_saved"] = driver_info
+        if year1 == 0 and (driver_info["quantity"] or 0) not in (0, 0.0):
+            warnings.append(f"No monetisation price supplied for driver '{driver_info.get('driver')}' ({self.monetization_rule}); year1_savings_usd = 0.")
         series = [year1 * (1 + esc) ** t for t in range(years)]
         pv = pv_of_savings(year1, esc, disc, years)
         extras = {}
@@ -204,7 +204,7 @@ class CarrierBase(ABC):
         return {
             "carrier_id": self.carrier_id, "display_name": self.display_name, "group": self.group,
             "unit_canonical": self.unit_canonical,
-            "savings_driver": driver.get("driver"), "driver_saved": driver,
+            "savings_driver": driver_info.get("driver"), "driver_saved": driver_info,
             "monetization_rule": self.monetization_rule,
             "baseline_consumption": round(base_cons, 6), "project_consumption": round(proj_cons, 6),
             "gross_savings": round(gross, 6), "loss_adjustment": round(loss_adj, 6), "net_savings": round(net, 6),

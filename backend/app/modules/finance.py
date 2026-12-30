@@ -57,11 +57,11 @@ DEPRECIATION_METHODS = {"linear", "declining", *MACRS_TABLES.keys()}
 # --------------------------------------------------------------------------- #
 #  Discounting utilities (D12)
 # --------------------------------------------------------------------------- #
-def npv(rate, cashflows) -> float:
+def npv(rate: Any, cashflows: Any) -> float:
     return sum(cf / (1 + rate) ** t for t, cf in enumerate(cashflows))
 
 
-def _npv_at(rate, vals):
+def _npv_at(rate: Any, vals: Any) -> Any:
     if rate <= -1:
         return float("nan")
     logdf = -math.log1p(rate)
@@ -74,7 +74,7 @@ def _npv_at(rate, vals):
     return total
 
 
-def irr_all(cashflows, lo=-0.9999, hi=100.0) -> list[float]:
+def irr_all(cashflows: Any, lo: Any=-0.9999, hi: Any=100.0) -> list[float]:
     """All IRR roots via sign-change scan + bisection (robust to multiple IRRs
     and to roots outside [−99%, 1000%])."""
     vals = [float(c) for c in cashflows]
@@ -111,13 +111,13 @@ def irr_all(cashflows, lo=-0.9999, hi=100.0) -> list[float]:
     return out
 
 
-def irr(cashflows, lo=-0.99, hi=10.0):
+def irr(cashflows: Any, lo: Any=-0.99, hi: Any=10.0) -> Any:
     """Primary IRR: the root closest to zero (see irr_all for every root)."""
     roots = irr_all(cashflows, lo=lo, hi=hi)
     return min(roots, key=abs) if roots else None
 
 
-def _to_date(d) -> date:
+def _to_date(d: Any) -> date:
     if isinstance(d, datetime):
         return d.date()
     if isinstance(d, date):
@@ -125,7 +125,7 @@ def _to_date(d) -> date:
     return date.fromisoformat(str(d))
 
 
-def xirr(cashflows, dates, lo=-0.9999, hi=100.0):
+def xirr(cashflows: Any, dates: Any, lo: Any=-0.9999, hi: Any=100.0) -> Any:
     """XIRR with real dates (ACT/365). Newton with bisection fallback."""
     vals = [float(c) for c in cashflows]
     ds = [_to_date(d) for d in dates]
@@ -134,7 +134,7 @@ def xirr(cashflows, dates, lo=-0.9999, hi=100.0):
     d0 = ds[0]
     yrs = [(d - d0).days / 365.0 for d in ds]
 
-    def f(r):
+    def f(r: Any) -> Any:
         if r <= -1:
             return float("nan")
         tot = 0.0
@@ -145,7 +145,7 @@ def xirr(cashflows, dates, lo=-0.9999, hi=100.0):
             tot += cf * math.exp(e)
         return tot
 
-    def fp(r):
+    def fp(r: Any) -> Any:
         if r <= -1:
             return float("nan")
         tot = 0.0
@@ -188,7 +188,7 @@ def xirr(cashflows, dates, lo=-0.9999, hi=100.0):
     return None
 
 
-def mirr(cashflows, finance_rate, reinvest_rate):
+def mirr(cashflows: Any, finance_rate: Any, reinvest_rate: Any) -> Any:
     n = len(cashflows) - 1
     if n <= 0:
         return None
@@ -199,7 +199,7 @@ def mirr(cashflows, finance_rate, reinvest_rate):
     return (fv_pos / pv_costs) ** (1.0 / n) - 1
 
 
-def payback(cashflows, rate=0.0, *, mid_year=False):
+def payback(cashflows: Any, rate: Any=0.0, *, mid_year: Any=False) -> Any:
     """(Discounted) payback. With ``mid_year=True`` flows are treated as
     received at period midpoints and crossing is interpolated from the midpoint."""
     vals = list(cashflows)
@@ -219,20 +219,21 @@ def payback(cashflows, rate=0.0, *, mid_year=False):
     return None
 
 
-def wacc(*, debt_fraction, cost_debt_pre_tax, cost_equity, tax_rate=0.0) -> float:
+def wacc(*, debt_fraction: Any, cost_debt_pre_tax: Any, cost_equity: Any, tax_rate: Any=0.0) -> float:
     """EN 17463 VALERI: WACC is the imputed (calculation) interest rate."""
     if not (0 <= debt_fraction <= 1):
         raise ValueError("debt_fraction must be in [0,1]")
-    return debt_fraction * cost_debt_pre_tax * (1 - tax_rate) + (1 - debt_fraction) * cost_equity
+    return float(debt_fraction * cost_debt_pre_tax * (1 - tax_rate) + (1 - debt_fraction) * cost_equity)
 
 
-def capm(risk_free, beta, equity_risk_premium, country_risk_premium=0.0) -> float:
-    return risk_free + beta * equity_risk_premium + country_risk_premium
+def capm(risk_free: Any, beta: Any, equity_risk_premium: Any, country_risk_premium: Any=0.0) -> float:
+    return float(risk_free + beta * equity_risk_premium + country_risk_premium)
 
 
-def debt_schedule(principal, annual_rate, tenor, cfads, sculpted=False, target_dscr=1.30, rate_escalation=0.0):
+def debt_schedule(principal: Any, annual_rate: Any, tenor: Any, cfads: Any, sculpted: Any=False, target_dscr: Any=1.30, rate_escalation: Any=0.0) -> Any:
     """Annuity or DSCR-sculpted amortisation. Returns list of dicts (year>=1)."""
-    rows, bal = [], float(principal)
+    rows: list[dict[str, Any]] = []
+    bal = float(principal)
     if principal <= 0 or tenor <= 0:
         return rows
     r0 = float(annual_rate)
@@ -262,16 +263,16 @@ def debt_schedule(principal, annual_rate, tenor, cfads, sculpted=False, target_d
 class _LossLedger:
     """FIFO tax-loss carryforward with configurable expiry (D3)."""
 
-    def __init__(self, carry_years, utilization_limit_pct):
+    def __init__(self, carry_years: Any, utilization_limit_pct: Any) -> None:
         self.carry_years = carry_years  # None = indefinite; 0 = expire immediately
         self.limit_pct = 100.0 if utilization_limit_pct is None else float(utilization_limit_pct)
         self.entries: list[list[Any]] = []  # [expiry_year_or_None, amount]
         self.history: list[dict[str, Any]] = []
 
-    def balance(self):
+    def balance(self) -> Any:
         return sum(a for _, a in self.entries)
 
-    def apply(self, year: int, taxable_before: float):
+    def apply(self, year: int, taxable_before: float) -> Any:
         """Returns (loss_used, taxable_after, loss_created)."""
         if self.carry_years is not None:
             self.entries = [e for e in self.entries if e[0] is None or year <= e[0]]
@@ -300,7 +301,7 @@ class _LossLedger:
         return used, after, created
 
 
-def _depreciation_schedule(basis: float, life: int, method: str, rate: float, bonus_pct: float):
+def _depreciation_schedule(basis: float, life: int, method: str, rate: float, bonus_pct: float) -> Any:
     """Annual depreciation amounts for `life` years on `basis` (excl. land)."""
     dep = [0.0] * life
     if basis <= 0 or life <= 0:
@@ -344,7 +345,7 @@ def _add_months(d: date, months: int) -> date:
     return date(y, m, day)
 
 
-def _num(x, default=0.0):
+def _num(x: Any, default: Any=0.0) -> Any:
     if x is None or x == "":
         return float(default)
     return float(x)
@@ -395,7 +396,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
             warnings.append(f"fx_usd_per_unit={fx_in} ignored because currency is USD (reporting currency).")
     else:
         fx = fx_in
-    def M(x):
+    def M(x: Any) -> Any:
         return float(x) * fx
 
     # ---- resolve core parameters (technology defaults recorded in trace) ----
@@ -629,7 +630,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
         tranches = [{"name": "senior", "amount_usd": None, "fraction_of_debt": 1.0, "rate": debt_rate,
                      "tenor_years": debt_tenor, "sculpted": sculpted_default, "rate_escalation": rate_esc_default}]
 
-    def resolve_principals(weights_cap: dict[str, float] | None = None):
+    def resolve_principals(weights_cap: dict[str, float] | None = None) -> Any:
         """Tranche cash principals from amounts / fractions / debt_fraction."""
         out = []
         total_explicit = sum(t["amount_usd"] for t in tranches if t["amount_usd"] is not None)
@@ -664,7 +665,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
     else:
         profile = []
 
-    def construction_calc(principals_total: float, wavg_rate: float):
+    def construction_calc(principals_total: float, wavg_rate: float) -> Any:
         """Returns (idc_total, fees_total, debt_drawn_by_year, idc_by_year)."""
         if construction_years <= 0:
             return 0.0, 0.0, [], [], []
@@ -688,10 +689,10 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
             bal += draw + frac_debt * fee + idc_y
         return sum(idc_by), fees_total, draws_by, idc_by, fees_by
 
-    def dep_annual_for(basis: float):
+    def dep_annual_for(basis: float) -> Any:
         return _depreciation_schedule(basis, life, dep_method, dep_rate, bonus_pct)
 
-    def measure_dep_annual():
+    def measure_dep_annual() -> Any:
         if measure_year == 0 or measure_capex_total <= 0 or measure_year > life:
             return [0.0] * life
         mlife = measure_life or (life - measure_year + 1)
@@ -704,7 +705,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
     measure_dep = measure_dep_annual()
     grant_amort_annual = grant_total / life if life else 0.0
 
-    def tax_for_years(interest_path, basis_dep):
+    def tax_for_years(interest_path: Any, basis_dep: Any) -> Any:
         """Annual (tax, used, created, balance) with loss ledger (levered)."""
         led = _LossLedger(carry_years, loss_limit_pct)
         out = []
@@ -719,7 +720,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
             out.append((round(after * tax_rate, 10), used, created, led.balance()))
         return out
 
-    def cfads_estimate(interest_path, service_path, basis_dep):
+    def cfads_estimate(interest_path: Any, service_path: Any, basis_dep: Any) -> Any:
         taxes = tax_for_years(interest_path, basis_dep)
         dsra_bal = 0.0
         cfads = []
@@ -769,7 +770,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
                 scheds.append(debt_schedule(t["principal_usd"], t["rate"], t["tenor_years"], cf_use,
                                             sculpted=t["sculpted"], target_dscr=target_dscr,
                                             rate_escalation=t["rate_escalation"]))
-            def combine(scheds_):
+            def combine(scheds_: Any) -> Any:
                 comb = []
                 maxlen = max((len(s) for s in scheds_), default=0)
                 for yi in range(maxlen):
@@ -1171,7 +1172,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
         dates.append(_add_months(dates[-1], 12 // P))
     dates = dates[:len(proj_cfs)]
 
-    def pv_series(cfs, annual_rate):
+    def pv_series(cfs: Any, annual_rate: Any) -> Any:
         if P == 1 and not mid_year:
             return npv(annual_rate, cfs)
         tot = 0.0
@@ -1180,7 +1181,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
             tot += cf / (1 + annual_rate) ** t_years
         return tot
 
-    def irr_annualized(cfs):
+    def irr_annualized(cfs: Any) -> Any:
         roots_p = irr_all(cfs)
         out = []
         for rp in roots_p:
@@ -1212,7 +1213,7 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
     dscrs = [d for d in annual_dscr if d is not None]
     avg_nopat = statistics.mean([r["ebit"] * (1 - tax_rate) for r in rows]) if rows else 0.0
     # discounted payback in years (convert period index)
-    def payback_years(cfs, rate_annual, mid):
+    def payback_years(cfs: Any, rate_annual: Any, mid: Any) -> Any:
         if P == 1:
             return payback(cfs, rate_annual, mid_year=mid)
         pr = (1 + rate_annual) ** (1.0 / P) - 1

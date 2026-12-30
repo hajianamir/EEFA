@@ -28,7 +28,7 @@ _TECH_DEFAULT_KEYS = {
 }
 
 
-def _effective_base(base_inp: dict, param: str):
+def _effective_base(base_inp: dict[str, Any], param: str) -> Any:
     """Resolve the effective base value of `param` or raise (never default to 0)."""
     if param in base_inp and base_inp[param] is not None:
         val = base_inp[param]
@@ -44,14 +44,14 @@ def _effective_base(base_inp: dict, param: str):
                      "supply it explicitly in the base inputs (refusing to treat a missing parameter as 0).")
 
 
-def _run_metric(base_inp, overrides: dict, metric: str):
+def _run_metric(base_inp: Any, overrides: dict[str, Any], metric: str) -> Any:
     m = copy.deepcopy(base_inp)
     m.update(overrides)
     ind = build_cashflow(m)["indicators"]
     return ind.get(metric)
 
 
-def sensitivity(base_inp, params: dict[str, tuple[float, float]], metric="npv_usd") -> dict[str, Any]:
+def sensitivity(base_inp: Any, params: dict[str, tuple[float, float]], metric: Any="npv_usd") -> dict[str, Any]:
     """One-way tornado + spider data. `params`: {param: (low_pct, high_pct)}."""
     rows, spider, effective = [], {}, {}
     # validate/resolve every parameter BEFORE running the base case (D14):
@@ -78,8 +78,8 @@ def sensitivity(base_inp, params: dict[str, tuple[float, float]], metric="npv_us
     return {"base": base_val, "metric": metric, "tornado": rows, "spider": spider, "effective_base": effective}
 
 
-def two_way_sensitivity(base_inp, param_a: str, param_b: str, pcts_a: list[float], pcts_b: list[float],
-                        metric="npv_usd") -> dict[str, Any]:
+def two_way_sensitivity(base_inp: Any, param_a: str, param_b: str, pcts_a: list[float], pcts_b: list[float],
+                        metric: Any="npv_usd") -> dict[str, Any]:
     """Two-way sensitivity grid (spider/grid surface)."""
     ba = _effective_base(base_inp, param_a)
     bb = _effective_base(base_inp, param_b)
@@ -94,7 +94,7 @@ def two_way_sensitivity(base_inp, param_a: str, param_b: str, pcts_a: list[float
             "base_a": ba, "base_b": bb}
 
 
-def driver_analysis(base_inp, params: dict[str, tuple[float, float]], metric="npv_usd", test_pct=0.10) -> dict[str, Any]:
+def driver_analysis(base_inp: Any, params: dict[str, tuple[float, float]], metric: Any="npv_usd", test_pct: Any=0.10) -> dict[str, Any]:
     """Rank parameters by variance contribution proxy: swing² share from
     symmetric ±test_pct perturbations (elementary-effects style)."""
     base_val = _run_metric(base_inp, {}, metric)
@@ -140,7 +140,7 @@ def _cholesky(mat: list[list[float]]) -> list[list[float]]:
     raise ValueError("Correlation matrix is not positive semidefinite; supply a valid correlation matrix (Gaussian copula requires PSD).")
 
 
-def _draw_from_u(spec: dict, u: float, z: float, param: str) -> float:
+def _draw_from_u(spec: dict[str, Any], u: float, z: float, param: str) -> float:
     d = spec.get("dist", "normal")
     if d == "uniform":
         lo, hi = float(spec["min"]), float(spec["max"])
@@ -165,16 +165,16 @@ def _draw_from_u(spec: dict, u: float, z: float, param: str) -> float:
             raise ValueError(f"Lognormal distribution for '{param}' requires sigma > 0.")
         return math.exp(math.log(mean) + sigma * z)
     # normal (default): use the correlated standard normal directly
-    mean = spec.get("mean")
-    if mean is None:
+    mean_n = spec.get("mean")
+    if mean_n is None:
         raise ValueError(f"Normal distribution for '{param}' requires a 'mean'.")
     std = spec.get("std")
     if std is None:
-        std = 0.1 * abs(float(mean)) or 1.0
-    return float(mean) + float(std) * z
+        std = 0.1 * abs(float(mean_n)) or 1.0
+    return float(mean_n) + float(std) * z
 
 
-def _validate_distributions(distributions: dict):
+def _validate_distributions(distributions: dict[str, Any]) -> Any:
     for p, spec in distributions.items():
         if not isinstance(spec, dict):
             raise ValueError(f"Distribution spec for '{p}' must be an object like {{dist, mean, std}}.")
@@ -190,7 +190,7 @@ def _validate_distributions(distributions: dict):
                 raise ValueError(f"Lognormal distribution for '{p}' requires sigma > 0.")
 
 
-def _correlation_matrix(params: list[str], correlations):
+def _correlation_matrix(params: list[str], correlations: Any) -> Any:
     n = len(params)
     mat = [[0.0] * n for _ in range(n)]
     for i in range(n):
@@ -199,7 +199,7 @@ def _correlation_matrix(params: list[str], correlations):
         return mat
     idx = {p: i for i, p in enumerate(params)}
 
-    def set_rho(a, b, rho):
+    def set_rho(a: Any, b: Any, rho: Any) -> Any:
         if a not in idx or b not in idx:
             raise ValueError(f"Correlation references unknown parameter(s) '{a}','{b}'; sampled parameters are {params}.")
         rho = float(rho)
@@ -227,7 +227,7 @@ def _correlation_matrix(params: list[str], correlations):
     return mat
 
 
-def _lcoe_from_inputs(m: dict):
+def _lcoe_from_inputs(m: dict[str, Any]) -> Any:
     tech_key = m.get("technology")
     tdef = TECHNOLOGIES.get(tech_key, {}) if tech_key else {}
     try:
@@ -257,7 +257,7 @@ def _pct(sorted_vals: list[float], p: float) -> float:
     return sorted_vals[lo] * (1 - frac) + sorted_vals[hi] * frac
 
 
-def _summ(vals: list[float]):
+def _summ(vals: list[float]) -> Any:
     if not vals:
         return {"n": 0, "mean": None, "median": None, "std": None, "p5": None, "p95": None}
     s = sorted(vals)
@@ -265,7 +265,7 @@ def _summ(vals: list[float]):
             "std": statistics.pstdev(s) if len(s) > 1 else 0.0, "p5": _pct(s, 0.05), "p95": _pct(s, 0.95)}
 
 
-def monte_carlo(base_inp, distributions: dict, n=1000, seed=42, correlations=None) -> dict[str, Any]:
+def monte_carlo(base_inp: Any, distributions: dict[str, Any], n: Any=1000, seed: Any=42, correlations: Any=None) -> dict[str, Any]:
     """Monte Carlo over NPV, IRR, (screening) LCOE and min-DSCR.
 
     ``correlations``: {(param_a, param_b): rho} (or 'a|b' keys, nested dicts,
@@ -275,7 +275,8 @@ def monte_carlo(base_inp, distributions: dict, n=1000, seed=42, correlations=Non
     params = list(distributions.keys())
     corr_mat = _correlation_matrix(params, correlations)
     L = _cholesky(corr_mat)
-    rng = random.Random(seed)
+    # Seeded RNG: Monte Carlo reproducibility requires a fixed seed (not security-sensitive).
+    rng = random.Random(seed)  # nosec B311
     n = int(n)
     if n < 1:
         raise ValueError("Monte Carlo sample size n must be >= 1.")
@@ -313,7 +314,7 @@ def monte_carlo(base_inp, distributions: dict, n=1000, seed=42, correlations=Non
     srt = sorted(npvs)
     p5, p95 = _pct(srt, 0.05), _pct(srt, 0.95)
 
-    def var_cvar(alpha: float):
+    def var_cvar(alpha: float) -> Any:
         # alpha = tail probability (0.05 -> 95% confidence)
         k = max(1, int(math.ceil(alpha * len(srt))))
         worst = srt[:k]
@@ -354,7 +355,7 @@ def monte_carlo(base_inp, distributions: dict, n=1000, seed=42, correlations=Non
         conv["geweke_z"] = None
         conv["converged"] = None
 
-    def trim(vals, cap=200):
+    def trim(vals: Any, cap: Any=200) -> Any:
         if not vals:
             return []
         step = max(1, len(vals) // cap)

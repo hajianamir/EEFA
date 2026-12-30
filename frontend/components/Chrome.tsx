@@ -151,7 +151,7 @@ export default function Chrome({ children }: { children: React.ReactNode }) {
         </header>
         <main id="main" className="app-main">{children}</main>
         <footer className="app-footer">
-          EEFA 1.5.0 · OECD-NEA/EPRI 2025 · IRENA 2024 · IEA VALCOE · EN 17463 · ISO/TS 14076:2025 · ICVCM CCP ·
+          EEFA 1.6.0 · OECD-NEA/EPRI 2025 · IRENA 2024 · IEA VALCOE · EN 17463 · ISO/TS 14076:2025 · ICVCM CCP ·
           WCAG 2.2 AA — CBDC/carbon settlement is simulated, never executed on a real ledger.
         </footer>
       </div>

@@ -68,7 +68,7 @@ class LCOHHeat(LevelizedMetricBase):
         {"field": "supply_temp_c", "min": 30, "max": 600, "unit": "°C", "message": "Space heating 35–80 °C; district 70–120 °C; industrial steam 150–350 °C."},
     ]
 
-    def validate(self, v):
+    def validate(self, v: Any) -> Any:
         e, w = super().validate(v)
         if not v.get("temperature_grade"): e.append("temperature_grade is mandatory (low_le150 / medium_150_400 / high_gt400) — calculation blocked (B1.1).")
         if not v.get("heat_source_type"): e.append("heat_source_type is mandatory (free excess heat vs priced source) — calculation blocked (B1.1).")

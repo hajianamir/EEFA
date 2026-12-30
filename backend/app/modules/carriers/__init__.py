@@ -4,6 +4,8 @@ Water is registered ONLY as source-specific carriers (water_seawater,
 water_wastewater, water_well, water_river, water_brackish, water_rain) —
 requesting generic 'water' raises an explicit error (A11: source mandatory).
 """
+from typing import Any
+
 from .base import CarrierBase, tiered_cost, pv_of_savings
 from .electricity import ElectricityCarrier
 from .water import WATER_SOURCES
@@ -26,7 +28,7 @@ def get_carrier(carrier_id: str) -> CarrierBase:
         raise KeyError(f"Unknown carrier '{carrier_id}'. Available: {sorted(CARRIER_REGISTRY)}")
     return CARRIER_REGISTRY[carrier_id]
 
-def list_carriers() -> list[dict]:
+def list_carriers() -> list[dict[str, Any]]:
     return [c.describe() for c in CARRIER_REGISTRY.values()]
 
 __all__ = ["CARRIER_REGISTRY", "get_carrier", "list_carriers", "CarrierBase", "tiered_cost", "pv_of_savings", "PATHWAY_DEFAULTS"]

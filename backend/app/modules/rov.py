@@ -2,12 +2,13 @@
 Public API is importable from app.modules.rov; cross-module calls use public functions only.
 """
 from __future__ import annotations
+from typing import Any
 from .finance import npv
 
-def rov_tree(node, discount_rate=0.07, static_npv=None):
+def rov_tree(node: Any, discount_rate: Any=0.07, static_npv: Any=None) -> Any:
     """Decision/chance/terminal tree, backward induction. Terminal may carry
     'cashflows' (NPV'd at its depth) or 'payoff'."""
-    def ev(nd, depth):
+    def ev(nd: Any, depth: Any) -> Any:
         t = nd.get("type", "terminal")
         if t == "terminal":
             if "cashflows" in nd: return npv(discount_rate, nd["cashflows"]), nd.get("name","terminal")

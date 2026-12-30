@@ -17,7 +17,7 @@ from ..formulas.lcoex import CHEMICAL_EXERGY_KWH_PER_KG
 
 PATHS = ["green_pem", "green_alkaline", "green_soec", "grey_smr", "grey_coal",
          "blue_smr", "blue_atr", "blue_coal", "hybrid_blue_green"]
-_PRESETS = {
+_PRESETS: dict[str, dict[str, Any]] = {
     "green_pem": {"efficiency_lhv": 0.66, "electrolyzer_capex_usd_kw": 2450, "emission_intensity_kg_per_t": 60},
     "green_alkaline": {"efficiency_lhv": 0.68, "electrolyzer_capex_usd_kw": 2000, "emission_intensity_kg_per_t": 60},
     "green_soec": {"efficiency_lhv": 0.80, "electrolyzer_capex_usd_kw": 3000, "emission_intensity_kg_per_t": 50},
@@ -71,7 +71,7 @@ class LCOA(LevelizedMetricBase):
         {"field": "h2_consumption_kg_per_t", "min": 176, "max": 195, "unit": "kg/t", "message": "Stoichiometric minimum 176.5 kg/t; purge losses raise design values."},
     ]
 
-    def validate(self, v):
+    def validate(self, v: Any) -> Any:
         e, w = super().validate(v)
         if not v.get("h2_source"): e.append("h2_source is mandatory (on_site vs purchased) — calculation blocked (B1.5).")
         m = self.merged_values(v)

@@ -11,7 +11,9 @@ import json
 import logging
 import sys
 import uuid
+from collections.abc import Awaitable, Callable, MutableMapping
 from contextvars import ContextVar
+from typing import Any
 from datetime import datetime, timezone
 
 request_id_var: ContextVar[str] = ContextVar("eefa_request_id", default="-")
@@ -48,10 +50,10 @@ def configure_logging(level: str = "INFO") -> None:
 class RequestIdMiddleware:
     """Pure ASGI middleware: mint/echo X-Request-ID and bind the contextvar."""
 
-    def __init__(self, app):
+    def __init__(self, app: Any) -> None:
         self.app = app
 
-    async def __call__(self, scope, receive, send):
+    async def __call__(self, scope: MutableMapping[str, Any], receive: Callable[..., Awaitable[Any]], send: Callable[[MutableMapping[str, Any]], Awaitable[None]]) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
@@ -60,7 +62,7 @@ class RequestIdMiddleware:
         tok = request_id_var.set(rid)
         scope.setdefault("state", {})["request_id"] = rid
 
-        async def _send(message):
+        async def _send(message: MutableMapping[str, Any]) -> None:
             if message["type"] == "http.response.start":
                 hdrs = [(k, v) for k, v in message.get("headers", []) if k.lower() != b"x-request-id"]
                 hdrs.append((b"x-request-id", rid.encode()))
