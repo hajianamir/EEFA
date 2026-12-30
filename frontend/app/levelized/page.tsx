@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ModuleShell, KpiCard, ErrorNotice, OkNotice } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { fmtMoney, fmt2 } from "@/lib/techMeta";
+import { apiFetch } from "@/lib/api";
 
 type Field = { key: string; label: string; unit: string; section: string; default: any; min?: number; max?: number; step?: number; hint?: string; source?: string; options?: string[]; alt_units?: { unit: string; label: string; factor_to_canonical: number }[] };
 type Schema = { metric_id: string; display_name: string; icon: string; output_unit: string; boundary: string; description: string; standards: string[]; selector_key: string; fields: Field[]; presets: Record<string, Record<string, any>>; formulas: string[] };
@@ -13,11 +14,11 @@ const SECTION_ORDER = ["baseline", "project", "technical", "regulatory", "financ
 const SECTION_LABEL: Record<string, string> = { baseline: "Basis & Capacity", project: "Project / Plant", technical: "Technical", regulatory: "Prices & Regulatory", financial: "Financial" };
 
 async function fetchJSON(url: string, init?: RequestInit) {
-  const r = await fetch(url, init);
+  const r = await apiFetch(url, init);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    const d: any = (j as any)?.detail;
-    throw new Error(typeof d === "string" ? d : d?.error ? `${d.error}` : `Request failed (${r.status})`);
+    const e: any = (j as any)?.error;
+    throw new Error(e?.message ? `${e.message}${(e.field_errors || []).length ? ` (${(e.field_errors || []).map((f: any) => `${f.loc}: ${f.msg}`).join("; ")})` : ""}` : `Request failed (${r.status})`);
   }
   return j;
 }
@@ -129,7 +130,7 @@ export default function LevelizedPage() {
   async function exportFile(fmt: string) {
     setErr(""); setBusy(`Preparing ${fmt.toUpperCase()} export…`);
     try {
-      const r = await fetch("/api/v1/levelized/export", { method: "POST", headers: { "Content-Type": "application/json" },
+      const r = await apiFetch("/api/v1/levelized/export", { method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ metric_id: active, values: values[active], format: fmt }) });
       if (!r.ok) throw new Error(`Export failed (${r.status})`);
       const blob = await r.blob();

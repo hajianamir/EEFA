@@ -7,10 +7,13 @@ Pure methane: HHV 37.7 MJ/Sm3 (55.5 MJ/kg), LHV 34.0 MJ/Sm3 (50.0 MJ/kg), ratio 
 Typical pipeline gas HHV ≈39.3 MJ/Sm3, LHV ≈35.4 MJ/Sm3. Combustion EF 56.1 kgCO2/GJ (IPCC).
 """
 from __future__ import annotations
+from typing import Any
 from .base import CarrierBase
 from .electricity import F
 
 class NaturalGasCarrier(CarrierBase):
+    savings_driver = "fuel_unit"
+    monetization_rule = "standard-volume gas saved (Sm3) x tariff (USD/Sm3)"
     carrier_id = "gas_natural"; display_name = "Natural Gas"; icon = "🔥"; group = "Gas"
     unit_canonical = "Sm3"
     unit_alternatives = [
@@ -45,20 +48,20 @@ class NaturalGasCarrier(CarrierBase):
         {"field": "heating_value_mj_sm3_lhv", "min": 33.0, "max": 37.0, "unit": "MJ/Sm3", "message": "Pipeline gas LHV typically 33.7–35.6 MJ/Sm3 (HHV 37.5–39.5)."},
         {"field": "baseline_leakage_rate", "min": 0.0, "max": 0.05, "unit": "", "message": "Modern regulated systems ~0.2–2% total; older networks higher (IEA Methane Tracker)."},
     ]
-    def baseline_consumption(self, v):
+    def baseline_consumption(self, v: Any) -> Any:
         return self.standard_volume(float(v.get("baseline_consumption_value", 0) or 0), float(v.get("meter_pressure_kpa", 101.325) or 101.325), float(v.get("meter_temperature_c", 15) or 15))
-    def project_consumption(self, v):
+    def project_consumption(self, v: Any) -> Any:
         return self.standard_volume(float(v.get("project_consumption_value", 0) or 0), float(v.get("meter_pressure_kpa", 101.325) or 101.325), float(v.get("meter_temperature_c", 15) or 15))
-    def technical_losses(self, v): return float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("project_leakage_rate", 0) or 0)
-    def emission_factor(self, v):
+    def technical_losses(self, v: Any) -> Any: return float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("project_leakage_rate", 0) or 0)
+    def emission_factor(self, v: Any) -> Any:
         lhv_gj = float(v.get("heating_value_mj_sm3_lhv", 35.4) or 35.4) / 1000.0  # GJ/Sm3
         combustion = 56.1 * lhv_gj  # kgCO2/Sm3 (IPCC natural gas 56.1 kg/GJ)
         leak = float(v.get("project_leakage_rate", 0) or 0)
         methane = leak * 0.70 * 29.8  # kg CH4/Sm3 leaked * GWP100 fossil CH4 (AR6 29.8)
         return combustion + methane
-    def energy_intensity(self, v):
+    def energy_intensity(self, v: Any) -> Any:
         return 0.0, 0.0
-    def extras(self, v, ctx):
+    def extras(self, v: Any, ctx: Any) -> Any:
         lhv = float(v.get("heating_value_mj_sm3_lhv", 35.4) or 35.4)
         segs = {k: float(v.get(k, 0) or 0) for k in ("leak_transmission_pct", "leak_distribution_pct", "leak_citygate_pct", "leak_enduse_pct")}
         total_seg = 1 - __import__("math").prod(1 - x / 100 for x in segs.values())

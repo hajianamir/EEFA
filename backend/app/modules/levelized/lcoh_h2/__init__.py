@@ -73,7 +73,7 @@ class LCOHHydrogen(LevelizedMetricBase):
         {"field": "water_consumption_l_per_kg", "min": 9, "max": 25, "unit": "L/kg", "message": "Stoichiometric minimum 9 L/kg; with deionisation losses ~12–20 L/kg."},
     ]
 
-    def validate(self, v):
+    def validate(self, v: Any) -> Any:
         e, w = super().validate(v)
         if not v.get("electricity_source"): e.append("electricity_source is mandatory (grid vs dedicated_renewable) — calculation blocked (B1.2).")
         p = v.get("pathway", "")

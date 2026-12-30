@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { postJSON } from "@/lib/api";
+import { postJSON, getJSON } from "@/lib/api";
+import { useQuery } from "@tanstack/react-query";
+import { ShieldCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useStore } from "@/lib/store";
 import { CARRIERS, TECHNOLOGIES, TECH_LIST, defaultsFor, fmtMoney, fmtPct, fmtX } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, TechParamFields } from "@/components/ui";
@@ -46,6 +49,7 @@ export default function Dashboard() {
     } catch (e: any) { setErr(String(e.message || e)); }
   }
   useEffect(() => { run(); }, [technology, carrier]); // eslint-disable-line
+  const health = useQuery({ queryKey: ["health"], queryFn: () => getJSON("/api/v1/health") });
 
   const ind = result?.indicators || {};
   return (
@@ -56,6 +60,13 @@ export default function Dashboard() {
         (forms, fields, units, defaults and guidance) adapts to your selection. Currently analysing:
         <strong> {tech.label}</strong> ({tech.source}) selling <strong>{c.label}</strong> at <strong>{c.defaultPrice} {c.priceUnit}</strong>.</p>
       <ErrorNotice msg={err} />
+      {health.data && (
+        <p role="status" className="mb-3 inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+          <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+          API v{health.data.version} · {health.data.database} · outbox pending: {health.data.outbox?.unpublished ?? 0}
+          {health.data.outbox?.dead_letter ? ` · dead-letter: ${health.data.outbox.dead_letter}` : ""}
+        </p>
+      )}
 
       <div className="card">
         <h2 style={{ marginTop: 0 }}>Quick indicators — {tech.label}</h2>
@@ -73,16 +84,20 @@ export default function Dashboard() {
         </div>
         <TechParamFields fields={tech.fields} values={params} onChange={(k, v) => setParams(p => ({ ...p, [k]: v }))} />
         <p className="hint" style={{ marginTop: 8 }}>{tech.notes}</p>
-        <div className="btnrow"><button onClick={run}>Recalculate with my parameters</button>
-          <Link href="/finance"><button className="secondary" type="button">Open full Finance module →</button></Link></div>
+        <div className="btnrow">
+          <Button onClick={run}>Recalculate with my parameters</Button>
+          <Button variant="outline" asChild><Link href="/finance">Open full Finance module →</Link></Button>
+        </div>
       </div>
 
       <h2>All modules</h2>
-      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))" }}>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {MODULE_MAP.map(m => (
-          <Link key={m.href} href={m.href} className="card" style={{ textDecoration: "none", color: "inherit" }}>
-            <h3 style={{ marginTop: 0 }}>{m.title}</h3><p style={{ color: "var(--muted)" }}>{m.desc}</p>
-            <span style={{ fontWeight: 700, color: "var(--brand)" }}>Open module →</span></Link>
+          <Link key={m.href} href={m.href} className="card block transition-shadow hover:shadow-lg" >
+            <h3 className="mt-0">{m.title}</h3>
+            <p className="text-sm text-muted-foreground">{m.desc}</p>
+            <span className="font-bold text-primary">Open module →</span>
+          </Link>
         ))}
       </div>
       <p className="hint" style={{ marginTop: 10 }}>14 technologies in the registry — {TECH_LIST.map(t => t.label).join(" · ").replace(/^\s+/, "")}.</p>

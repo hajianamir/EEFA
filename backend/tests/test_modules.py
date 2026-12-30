@@ -10,7 +10,7 @@ def test_registry_covers_all_modules():
     assert len(MODULES) == 13
     for key, meta in MODULES.items():
         for fn in meta["api"]:
-            mod = dict(__import__("app.modules", fromlist=["x"]).__dict__)
+            pass
     # every declared API name exists on its package
     by_name = {p.__name__.split(".")[-1]: p for p in PKGS}
     for key, meta in MODULES.items():

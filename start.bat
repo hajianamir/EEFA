@@ -23,6 +23,13 @@ if not defined PYCMD (
 )
 for /f "tokens=*" %%v in ('%PYCMD% --version 2^>^&1') do echo [EEFA] %%v
 echo [%date% %time%] Python OK: !PYCMD! >> "%LOG%"
+rem Enforce the pyproject floor (requires-python >=3.11) with a clear message
+%PYCMD% -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)" >nul 2>&1
+if errorlevel 1 (
+  echo [EEFA] ERROR: Python 3.11+ is required ^(see backend\pyproject.toml^). Install Python 3.12 from https://www.python.org/downloads/ then re-run start.bat.
+  echo [%date% %time%] ERROR Python version below 3.11 >> "%LOG%"
+  pause & exit /b 1
+)
 
 rem ---------- 2. Node.js LTS ----------
 node --version >nul 2>&1 || (

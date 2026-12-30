@@ -58,3 +58,61 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - API v1 under `/api/v1/levelized` (list/schema/preview/calculate/lcoex-from-upstream/save-as-scenario/get/export); `levelized.completed` (+ `lcow.completed`, `lcoh_h2.completed`) Outbox events; saved scenarios inject finance margin lines into cash flow; carbon_ready intensities; Reports gained a Levelized Costs section.
 - Frontend: new "Levelized Costs" tab + sidebar group — metric cards, schema-driven inputs with pathway presets and unit toggles, live preview with trace/citations, cross-metric comparison with LCOEx column + chart, LCOEx chaining panel, professional calculation, save-as-scenario, XLSX/PDF export.
 - Reference tests: Task 54 goldens reproduced (13.9/11.9 ct/kWh), IEA GHR H2 bands, IRENA ammonia bands, SWRO LCOW band, Kocher Table-1 NG identity, LCOEx electricity identity ±0.1%. Suite: 71 passed. Docs: STANDARDS Addendum B, help articles + `docs/help/levelized/`, compliance rows 18–25, manual regenerated, milestone `docs/milestones/addendum-levelized.md`.
+
+## 2026-12-30 — Phase A remediation: financial core (D1–D15)
+- Finance: strict Pydantic schemas (`extra="forbid"`, range validators, unknown-technology rejection); saving-measure CAPEX now enters project cash flow; single CFADS definition with sculpting fixed-point (sized DSCR == reported DSCR); tax-loss carryforward ledger with configurable expiry; real pro-forma income/cash-flow/balance statements balancing to zero every period; construction + IDC, DSRA/MRA, commitment fees, insurance/land/contract O&M, PPA/merchant/capture curves, curtailment/availability, capacity/ancillary revenue, VAT, withholding tax, FX multi-currency, sub-annual periods, mid-year convention, multi-tranche/floating debt, DSCR covenants + equity cure, asset-sale recapture, distinct decommissioning; robust multi-root IRR + XIRR.
+- Valuation: LCOE screening explicitly labeled; new bankable post-tax levered LCOE tested against OECD-NEA/EPRI 2025 NOAK nuclear band (56–87 USD/MWh); VALCOE/Firm-LCOE/LCOS either implementable from supplied system values or labeled indicative heuristic with on-screen disclaimers.
+- Carriers: delegated driver-consistent monetization/emissions (compressed air = kWh driver; water energy-intensity monetized at electricity tariff, emissions from kWh saved); finance-ready lines carry driver + measure CAPEX.
+- Risk: validated sensitivity + two-way/driver analysis; Monte Carlo with copula correlation, histogram counts, VaR/CVaR conventions, NPV/IRR/LCOE/min-DSCR distributions, convergence diagnostics, lognormal guard.
+- Carbon: versioned YAML methodology registry validated by JSON Schema; `direct_measurement` must be explicit for removals; methodology-specific buffer/uncertainty caps with warnings; CBDC settlement state machine with escrow, atomic DvP and reconciliation (simulation-labeled).
+- Tests: +42 Phase-A regressions; suite 113 passed. Milestone: `docs/milestones/phase-a-financial-core.md` (paused for approval before Phase B).
+
+## 1.4.0 — 2026-12-30 (Phase B: backend hardening, D16–D22)
+- Modular backend: `app/core/` layer (settings via pydantic-settings, SQLAlchemy models, engine/session management, JWT/PBKDF2 security, JSON logging, error envelope), `app/repositories.py` (all persistence, secret redaction, single-transaction writes), `app/outbox.py` (real dispatcher: idempotent delivery, backoff, dead-letter), `app/cli.py` (Typer: db upgrade/seed, user create, outbox stats/dispatch, version).
+- Persistence: SQLAlchemy 2.x + Alembic initial migration; PostgreSQL primary (`EEFA_DB`), SQLite fallback with WAL/FK; FK CASCADE + indexes on created_at/status/actor/entity.
+- Auth: `POST /api/v1/auth/login` (HS256 JWT, PBKDF2 hashes); AuthMiddleware guards all `/api/*`; RBAC from verified claims only — role headers ignored (`X-User-Role` spoofing tested 403); seeded analyst/reviewer/manager/admin users.
+- API: unified error envelope with codes/field_errors/request_id (+ legacy `detail` mirror); `/api/v1` aliases (health/ready/auth/projects/audit/outbox); `X-Request-ID` echo; structured JSON logs.
+- Single version truth: `backend/pyproject.toml` 1.4.0 feeds FastAPI/health/CLI; frontend package.json mirrors.
+- Tests: +16 Phase-B (auth, envelope, dispatcher, dead-letter, redaction, Alembic smoke, CLI version); legacy API tests migrated to real JWT logins. Suite 129 passed; ruff clean; import-linter 4/4 KEPT; coverage 84%. Milestone: `docs/milestones/phase-b-backend-hardening.md`.
+
+## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
+
+- Static a11y audit vs claims matrix: skip link, focus rings, describedby,
+  chart text alternatives, aria-current all verified in code; nav targets
+  raised 38px -> 40px; switch documented against WCAG 2.5.8.
+- start.bat hardened after static audit: defined the missing :refreshpath
+  subroutine; regenerated backend/requirements.lock (was a stale pre-Phase-B
+  freeze missing sqlalchemy/alembic/psycopg/PyJWT/typer — clean-host install
+  would have crashed); Python >=3.11 floor check.
+- Docs truth pass: ARCHITECTURE.md (Recharts->Plotly, x-user-role->JWT),
+  README (Phase-B layout; WCAG claim qualified to PARTIAL evidence status).
+- Playwright/axe execution and Windows clean-host run remain environment-
+  bound (sandbox egress blocks the browser CDN — verified); tracked in
+  docs/CLAIMS_MATRIX.md rows 13-15. E2E spec strings statically re-verified.
+- Compliance gate 22/22 PASS; suite 136 passed; live smoke golden NPV intact.
+
+## 1.6.0 — 2026-12-30 (Phase D: standards & compliance, D29–D33)
+
+- **D29** Structured assumptions registry `docs/assumptions/assumptions.yaml`
+  (+ JSON schema): all 14 technologies and global constants with full
+  citations (standard, edition, locator, retrieved 2026-12-30); parity-tested
+  against the code registries — drift fails CI.
+- **D30** `docs/CLAIMS_MATRIX.md`: every user-facing claim mapped to
+  standard-implemented / labeled-heuristic / simulation evidence (3 rows
+  PARTIAL pending external environments).
+- **D31** `scripts/check_compliance.py` machine-verifiable compliance gate
+  (22 checks incl. live API probe + all quality gates) — exit 0.
+- **D32** Quality gates hardened: mypy --strict 0 errors across the entire
+  backend (was ~470 errors); bandit 0 findings; pip-audit clean except one
+  documented no-fix upstream CVE (pillow); coverage 84%.
+- **D33** `docs/BLOCKERS.md` (empty, gate-enforced), per-phase milestone
+  docs, `logs/test-loop.log` preserved.
+- Fixes: typed `Mapped` SQLAlchemy models (Column→Mapped, schema-identical),
+  B110 silent-pass sites now log, justified B311/B105 nosecs.
+
+## 1.5.0 — 2026-12-30 (Phase C: frontend rebuild, D23–D28)
+- Mandated stack: Tailwind CSS v4 + shadcn/ui components on Radix (Slot/Label/Select/Switch/Tabs), TanStack Query + Table (v8 pinned), Plotly charts replacing Recharts on all six chart pages (dependency removed), react-hook-form + zod forms (login, LCOE with backend-mirrored ranges).
+- Design tokens (CSS variables, light/dark) drive the whole UI; WCAG 2.2 AA work: skip link, focus rings, 40px targets, labelled fields with describedby hints, chart text alternatives, aria-current/alerts.
+- Auth UX: `/login` page, JWT-aware API client (`lib/api.ts`) with unified error-envelope parsing and 401 re-login routing, route guard, current-user display from `/api/v1/me`; removed the misleading client-side role switcher (authority is the token role); Monte Carlo SSE uses `?access_token=`.
+- Playwright + axe-core E2E spec rewritten for the JWT flow (`npm run e2e`); execution pending a browser environment (recorded honestly, Phase D wires it into the compliance gate).
+- Version 1.5.0 across pyproject/frontend/health. Build: 26 routes; typecheck clean; full-stack smoke: login → cashflow NPV matches Phase-A golden; unauthenticated → 401. Milestone: `docs/milestones/phase-c-frontend-rebuild.md`.

@@ -11,11 +11,11 @@ SSP = {
  "SSP3-7.0": dict(warming_2100=3.6, flood_mult=1.4, storm_mult=1.25, heat_mult=1.6, gen_loss_pct=7.0, opex_uplift_pct=9.0),
  "SSP5-8.5": dict(warming_2100=4.4, flood_mult=1.7, storm_mult=1.4, heat_mult=2.0, gen_loss_pct=10.0, opex_uplift_pct=14.0),
 }
-def climate_resilience(scenario, annual_generation_mwh, annual_opex, discount_rate=0.07, years=25, adaptation_cost=0.0, adaptation_loss_reduction_pct=50.0):
+def climate_resilience(scenario: Any, annual_generation_mwh: Any, annual_opex: Any, discount_rate: Any=0.07, years: Any=25, adaptation_cost: Any=0.0, adaptation_loss_reduction_pct: Any=50.0) -> Any:
     if scenario not in SSP: raise KeyError(f"Unknown SSP scenario {scenario}")
     s = dict(SSP[scenario]); loss_mwh = annual_generation_mwh * s["gen_loss_pct"]/100.0
     adapted_loss = loss_mwh * (1 - adaptation_loss_reduction_pct/100.0) if adaptation_cost > 0 else loss_mwh
-    def pv(flow): return sum(flow/(1+discount_rate)**t for t in range(1, years+1))
+    def pv(flow: Any) -> Any: return sum(flow/(1+discount_rate)**t for t in range(1, years+1))
     annual_loss_value = loss_mwh * 70.0 + annual_opex * s["opex_uplift_pct"]/100.0
     adapted_value = adapted_loss * 70.0 + annual_opex * s["opex_uplift_pct"]/100.0 * 0.5
     return {"scenario": scenario, **s, "annual_generation_loss_mwh": loss_mwh, "adapted_generation_loss_mwh": adapted_loss,
@@ -24,7 +24,7 @@ def climate_resilience(scenario, annual_generation_mwh, annual_opex, discount_ra
             "local_content_pct": None}
 
 
-def supply_chain_risk(component_price_escalation_pct, delay_months, monthly_revenue_loss, liquidated_damages_monthly=0.0):
+def supply_chain_risk(component_price_escalation_pct: Any, delay_months: Any, monthly_revenue_loss: Any, liquidated_damages_monthly: Any=0.0) -> Any:
     return {"price_escalation_pct": component_price_escalation_pct, "delay_months": delay_months,
             "revenue_at_risk_usd": delay_months * monthly_revenue_loss,
             "ld_protection_usd": delay_months * liquidated_damages_monthly,

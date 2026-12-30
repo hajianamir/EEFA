@@ -13,31 +13,34 @@ Biofuels use lifecycle factors (EU RED II typical values, user-overridable);
 biogenic combustion CO2 is reported as memo item, not counted in net EF.
 """
 from __future__ import annotations
+from typing import Any
 from .base import CarrierBase
 from .electricity import F
 
 class FuelCarrier(CarrierBase):
+    savings_driver = "fuel_unit"
+    monetization_rule = "fuel saved (canonical fuel unit) x tariff (USD/canonical unit)"
     ncv_gj_per_t: float = 43.0; co2_kg_per_gj: float = 74.1; density_kg_l: float | None = 0.835
     lifecycle_kg_per_gj: float | None = None  # biofuels: lifecycle EF instead of combustion
-    def baseline_consumption(self, v): return float(v.get("baseline_consumption_value", 0) or 0)
-    def project_consumption(self, v): return float(v.get("project_consumption_value", 0) or 0)
-    def technical_losses(self, v): return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
-    def emission_factor(self, v):
+    def baseline_consumption(self, v: Any) -> Any: return float(v.get("baseline_consumption_value", 0) or 0)
+    def project_consumption(self, v: Any) -> Any: return float(v.get("project_consumption_value", 0) or 0)
+    def technical_losses(self, v: Any) -> Any: return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
+    def emission_factor(self, v: Any) -> Any:
         if self.lifecycle_kg_per_gj is not None:
             per_gj = float(v.get("lifecycle_ef_kg_per_gj", self.lifecycle_kg_per_gj) or self.lifecycle_kg_per_gj)
         else:
             per_gj = float(v.get("emission_factor_kg_per_gj", self.co2_kg_per_gj) or self.co2_kg_per_gj)
         per_tonne = per_gj * self.ncv_gj_per_t
         return per_tonne / 1000.0 if self.unit_canonical == "tonne" else per_tonne / 1000.0  # kg per canonical (tonne->kgCO2; kg->kg via /1000 GJ/kg) handled below
-    def energy_intensity(self, v): return 0.0, 0.0
-    def extras(self, v, ctx):
+    def energy_intensity(self, v: Any) -> Any: return 0.0, 0.0
+    def extras(self, v: Any, ctx: Any) -> Any:
         ncv = float(v.get("heating_value_gj_per_tonne", self.ncv_gj_per_t) or self.ncv_gj_per_t)
         conv = (1/1000.0) if self.unit_canonical == "tonne" else (1/1e6)
         return {"ncv_gj_per_tonne": ncv, "density_kg_per_l": self.density_kg_l,
                 "energy_saved_gj": round(ctx["net_savings"] * ncv * conv * 1000 if self.unit_canonical == "tonne" else ctx["net_savings"] * ncv / 1e6, 4),
                 "biogenic_memo": "Biofuel combustion CO2 reported as memo item (IPCC convention); net EF uses lifecycle factor." if self.lifecycle_kg_per_gj is not None else None}
 
-def _fuel_fields(cid, canon, cons, price_def, price_unit, ncv, ef, dens, lifecycle=None):
+def _fuel_fields(cid: Any, canon: Any, cons: Any, price_def: Any, price_unit: Any, ncv: Any, ef: Any, dens: Any, lifecycle: Any=None) -> Any:
     alt = [{"unit": canon, "label": canon, "factor_to_canonical": 1.0}]
     if canon == "kg":
         alt += [{"unit": "tonne", "label": "tonne", "factor_to_canonical": 1000.0}]
@@ -52,7 +55,7 @@ def _fuel_fields(cid, canon, cons, price_def, price_unit, ncv, ef, dens, lifecyc
         F("baseline_loss_rate", "Baseline storage/handling loss", "fraction", "baseline", 0.01, "Evaporation/spillage/handling losses.", "Site estimate", 0, 0.5, 0.005),
         F("project_loss_rate", "Project storage/handling loss", "fraction", "project", 0.005, "", "Design", 0, 0.5, 0.005),
         F("heating_value_gj_per_tonne", "Net calorific value (NCV)", "GJ/t", "technical", ncv, "IPCC 2006 Tier-1 default; override with supplier analysis.", "IPCC 2006 Vol.2 Table 1.2"),
-        F("tariff_year1", f"Fuel price (year 1)", price_unit, "regulatory", price_def, "Delivered price incl. excise/carbon tax as applicable; record taxes in source note.", "User procurement"),
+        F("tariff_year1", "Fuel price (year 1)", price_unit, "regulatory", price_def, "Delivered price incl. excise/carbon tax as applicable; record taxes in source note.", "User procurement"),
         F("capex_measure", "Measure CAPEX", "USD", "financial", 80000, "", "User estimate"),
         F("lifetime_years", "Measure lifetime", "years", "financial", 15, "", "", 1, 60, 1),
         F("discount_rate", "Discount rate", "/yr", "financial", 0.07, "", "EN 17463", 0, 0.5, 0.01),
@@ -64,7 +67,7 @@ def _fuel_fields(cid, canon, cons, price_def, price_unit, ncv, ef, dens, lifecyc
         fields.append(F("lifecycle_ef_kg_per_gj", "Lifecycle EF (well-to-wheel)", "kgCO2e/GJ", "technical", lifecycle, "Typical RED II lifecycle value — replace with certified supplier value.", "EU RED II typical values (indicative)"))
     return alt, fields
 
-def make(cid, name, canon, cons, price, punit, ncv, ef, dens, lifecycle=None, desc="", icon="⛽"):
+def make(cid: Any, name: Any, canon: Any, cons: Any, price: Any, punit: Any, ncv: Any, ef: Any, dens: Any, lifecycle: Any=None, desc: Any="", icon: Any="⛽") -> Any:
     cls = type(f"_{cid}", (FuelCarrier,), {})
     obj = cls()
     obj.carrier_id = cid; obj.display_name = name; obj.icon = icon; obj.group = "Fuels"
@@ -91,9 +94,10 @@ FUELS = {f.carrier_id: f for f in [
     make("fuel_saf", "Sustainable Aviation Fuel (SAF)", "kg", 100000, 2.2, "USD/kg", 44.1, 71.5, 0.80, lifecycle=14.0, desc="HEFA-SAF indicative lifecycle EF; combustion biogenic memo."),
 ]}
 # corrective emission_factor (kg canonical): tonne -> kgCO2/tonne; kg -> kgCO2/kg
-def _ef(self, v):
+def _ef(self: FuelCarrier, v: Any) -> Any:
     per_gj = float(v.get("lifecycle_ef_kg_per_gj", self.lifecycle_kg_per_gj) or self.lifecycle_kg_per_gj) if self.lifecycle_kg_per_gj is not None else float(v.get("emission_factor_kg_per_gj", self.co2_kg_per_gj) or self.co2_kg_per_gj)
     ncv = float(v.get("heating_value_gj_per_tonne", self.ncv_gj_per_t) or self.ncv_gj_per_t)
     kg_per_tonne = per_gj * ncv
     return kg_per_tonne if self.unit_canonical == "tonne" else kg_per_tonne / 1000.0
-FuelCarrier.emission_factor = _ef
+# FuelCarrier refines the base EF via this override (factory-built subclasses share it).
+FuelCarrier.emission_factor = _ef  # type: ignore[method-assign]

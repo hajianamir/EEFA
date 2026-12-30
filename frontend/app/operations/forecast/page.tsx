@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Chart } from "@/components/Chart";
 import { postJSON } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmtMoney, fmt2 } from "@/lib/techMeta";
@@ -40,9 +40,13 @@ export default function ForecastPage() {
           <NumField label="Forecast horizon" unit="periods" value={periods} onChange={setPeriods} min={1} max={60} />
           <NumField label="Asset age" unit="years" value={age} onChange={setAge} min={0} step={0.5} hint="Weibull shape 2, scale 30 yrs." />
         </div>
-        <div role="img" aria-label="Forecast chart with 80 percent interval bands for future periods." style={{ marginTop: 12 }}>
-          <ResponsiveContainer width="100%" height={260}><LineChart data={data}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="period" /><YAxis /><Tooltip /><Legend />
-            <Line type="monotone" dataKey="Forecast" stroke="#0b6e4f" /><Line type="monotone" dataKey="Lower80" name="Lower 80%" stroke="#94a3b8" strokeDasharray="4 4" /><Line type="monotone" dataKey="Upper80" name="Upper 80%" stroke="#94a3b8" strokeDasharray="4 4" /></LineChart></ResponsiveContainer></div>
+        <Chart ariaLabel="Forecast line chart with dashed lower and upper 80 percent prediction interval lines for future periods."
+          data={data.length ? [
+            { x: data.map((d: any) => d.period), y: data.map((d: any) => d.Forecast), type: "scatter", mode: "lines+markers", name: "Forecast", line: { color: "#0b6e4f" } },
+            { x: data.map((d: any) => d.period), y: data.map((d: any) => d.Lower80), type: "scatter", mode: "lines", name: "Lower 80%", line: { color: "#94a3b8", dash: "dash" } },
+            { x: data.map((d: any) => d.period), y: data.map((d: any) => d.Upper80), type: "scatter", mode: "lines", name: "Upper 80%", line: { color: "#94a3b8", dash: "dash" } },
+          ] : []}
+          layout={{ xaxis: { title: "Future period" }, yaxis: { title: "Value" }, legend: { orientation: "h" } }} height={260} className="mt-3" />
         <p className="formula" style={{ marginTop: 8 }}>Level/Trend Holt updates (α, β) · Forecast_h = level + h·trend · Hazard h(t) = (k/λ)(t/λ)^(k−1)</p>
       </div>
     </ModuleShell>

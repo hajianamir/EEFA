@@ -5,10 +5,11 @@ NPC form:  LCOW = (C_NPC * CRF) / V_served,  C_NPC = CAPEX + PV(OPEX + Replaceme
 (NREL/WaterTAP3 convention: LCOW = ((CAPEX x CRF) + OPEX) / annual yield.)
 """
 from __future__ import annotations
+from typing import Any
 from .common import crf, annuity_pv
 
 def lcow_crf(capex: float, opex_annual: float, discount_rate: float, lifetime_years: int,
-             product_m3_yr: float) -> tuple[float, dict]:
+             product_m3_yr: float) -> tuple[float, dict[str, Any]]:
     c = crf(discount_rate, lifetime_years)
     if product_m3_yr <= 0: raise ValueError("annual product water must be positive")
     return (c * capex + opex_annual) / product_m3_yr, {"crf": c, "annualized_capex_usd": c * capex,
@@ -16,7 +17,7 @@ def lcow_crf(capex: float, opex_annual: float, discount_rate: float, lifetime_ye
                                                        "product_m3_yr": product_m3_yr}
 
 def lcow_npc(capex: float, opex_annual: float, replacement_annualized_note: float, opex_escalation: float,
-             discount_rate: float, lifetime_years: int, product_m3_yr: float) -> tuple[float, dict]:
+             discount_rate: float, lifetime_years: int, product_m3_yr: float) -> tuple[float, dict[str, Any]]:
     """NPC form with level OPEX escalated annually; replacements enter as annualized PV add-on via replacement_annualized_note (USD/yr level)."""
     pv_opex = sum(opex_annual * (1 + opex_escalation) ** (t - 1) / (1 + discount_rate) ** t for t in range(1, lifetime_years + 1))
     pv_repl = replacement_annualized_note * annuity_pv(discount_rate, lifetime_years)

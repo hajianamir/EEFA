@@ -1,0 +1,377 @@
+registry: EEFA structured assumptions registry (remediation D29)
+version: 2026.1 (IRENA RPGC 2024; OECD-NEA/EPRI 2025; NREL ATB 2024)
+generated_from: backend/app/modules/assumptions.py (TECHNOLOGIES) and backend/app/modules/levelized/formulas/lcoex.py
+  (_SZARGUT) — parity enforced by backend/tests/test_phase_d.py
+retrieved: '2026-12-30'
+technologies:
+- key: battery_storage
+  name: Battery storage (4h)
+  values:
+    capex_kw: 1169
+    fixed_om_kw: 12.0
+    var_om_mwh: 2.0
+    fuel_mwh: 0.0
+    capacity_factor: 0.167
+    life_years: 15
+    capacity_credit: 0.9
+    flexibility: 1.0
+    emission_t_mwh: 0.0
+    water_m3_mwh: 0.1
+    gwp_kg_mwh: 40.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 battery 4h median overnight 1169 USD/kW; NREL ATB 2024
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: biomass
+  name: Biomass
+  values:
+    capex_kw: 4200
+    fixed_om_kw: 120.0
+    var_om_mwh: 10.0
+    fuel_mwh: 28.0
+    capacity_factor: 0.7
+    life_years: 25
+    capacity_credit: 0.8
+    flexibility: 0.8
+    emission_t_mwh: 0.23
+    water_m3_mwh: 2.0
+    gwp_kg_mwh: 230.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 biomass (biogenic CO2 reported separately)
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: coal
+  name: Coal (unabated)
+  values:
+    capex_kw: 3200
+    fixed_om_kw: 60.0
+    var_om_mwh: 5.0
+    fuel_mwh: 22.0
+    capacity_factor: 0.65
+    life_years: 30
+    capacity_credit: 0.95
+    flexibility: 0.4
+    emission_t_mwh: 0.85
+    water_m3_mwh: 1.5
+    gwp_kg_mwh: 950.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 coal median LCOE 130 USD/MWh incl. carbon price
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: csp
+  name: Concentrated solar power
+  values:
+    capex_kw: 3677
+    fixed_om_kw: 50.0
+    var_om_mwh: 3.0
+    fuel_mwh: 0.0
+    capacity_factor: 0.41
+    life_years: 25
+    capacity_credit: 0.35
+    flexibility: 0.6
+    emission_t_mwh: 0.0
+    water_m3_mwh: 2.5
+    gwp_kg_mwh: 30.0
+  citation:
+    standard: IRENA
+    edition: Renewable Power Generation Costs in 2024
+    locator: 'IRENA RPGC 2024: TIC 3677 USD/kW, CF 41%, LCOE 0.092 USD/kWh'
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: gas_ccgt
+  name: Gas CCGT
+  values:
+    capex_kw: 1400
+    fixed_om_kw: 18.0
+    var_om_mwh: 3.0
+    fuel_mwh: 38.0
+    capacity_factor: 0.55
+    life_years: 30
+    capacity_credit: 0.95
+    flexibility: 0.9
+    emission_t_mwh: 0.37
+    water_m3_mwh: 0.8
+    gwp_kg_mwh: 490.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 CCGT median LCOE 98 USD/MWh incl. carbon price
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: gas_ocgt
+  name: Gas OCGT (peaking)
+  values:
+    capex_kw: 800
+    fixed_om_kw: 12.0
+    var_om_mwh: 5.0
+    fuel_mwh: 55.0
+    capacity_factor: 0.15
+    life_years: 25
+    capacity_credit: 0.95
+    flexibility: 1.0
+    emission_t_mwh: 0.5
+    water_m3_mwh: 0.8
+    gwp_kg_mwh: 650.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 OCGT peaking (>200 USD/MWh at low CF)
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: geothermal
+  name: Geothermal
+  values:
+    capex_kw: 4500
+    fixed_om_kw: 90.0
+    var_om_mwh: 8.0
+    fuel_mwh: 0.0
+    capacity_factor: 0.85
+    life_years: 25
+    capacity_credit: 0.9
+    flexibility: 0.7
+    emission_t_mwh: 0.0
+    water_m3_mwh: 1.5
+    gwp_kg_mwh: 38.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 geothermal median LCOE 105 USD/MWh
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: hydro
+  name: Hydroelectric
+  values:
+    capex_kw: 2400
+    fixed_om_kw: 30.0
+    var_om_mwh: 1.0
+    fuel_mwh: 0.0
+    capacity_factor: 0.44
+    life_years: 50
+    capacity_credit: 0.6
+    flexibility: 0.8
+    emission_t_mwh: 0.0
+    water_m3_mwh: 1.0
+    gwp_kg_mwh: 24.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 median LCOE hydro 77-84 USD/MWh
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: marine
+  name: Marine / tidal
+  values:
+    capex_kw: 6500
+    fixed_om_kw: 180.0
+    var_om_mwh: 5.0
+    fuel_mwh: 0.0
+    capacity_factor: 0.3
+    life_years: 25
+    capacity_credit: 0.4
+    flexibility: 0.4
+    emission_t_mwh: 0.0
+    water_m3_mwh: 0.0
+    gwp_kg_mwh: 20.0
+  citation:
+    standard: IEA Technology Collaboration Programme (Ocean Energy)
+    edition: TCP annual report estimates
+    locator: IEA Technology Collaboration Programme ocean energy estimates (indicative)
+    retrieved: '2026-12-30'
+    verification_status: indicative
+- key: nuclear
+  name: Nuclear (large, NOAK)
+  values:
+    capex_kw: 5502
+    fixed_om_kw: 120.0
+    var_om_mwh: 8.0
+    fuel_mwh: 8.0
+    capacity_factor: 0.85
+    life_years: 60
+    capacity_credit: 0.95
+    flexibility: 0.15
+    emission_t_mwh: 0.0
+    water_m3_mwh: 2.5
+    gwp_kg_mwh: 12.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 NOAK overnight 5502 USD/kW median, LCOE 81 USD/MWh
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: nuclear_sm_r
+  name: Nuclear SMR (NOAK)
+  values:
+    capex_kw: 7092
+    fixed_om_kw: 140.0
+    var_om_mwh: 8.0
+    fuel_mwh: 8.0
+    capacity_factor: 0.85
+    life_years: 60
+    capacity_credit: 0.95
+    flexibility: 0.2
+    emission_t_mwh: 0.0
+    water_m3_mwh: 2.5
+    gwp_kg_mwh: 12.0
+  citation:
+    standard: OECD-NEA/EPRI
+    edition: Projected Costs of Generating Electricity 2025 (2025 ed.)
+    locator: OECD-NEA/EPRI 2025 SMR NOAK median overnight 7092 USD/kW
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: offshore_wind
+  name: Wind offshore
+  values:
+    capex_kw: 2852
+    fixed_om_kw: 80.0
+    var_om_mwh: 5.0
+    fuel_mwh: 0.0
+    capacity_factor: 0.42
+    life_years: 25
+    capacity_credit: 0.3
+    flexibility: 0.3
+    emission_t_mwh: 0.0
+    water_m3_mwh: 0.01
+    gwp_kg_mwh: 12.0
+  citation:
+    standard: IRENA
+    edition: Renewable Power Generation Costs in 2024
+    locator: 'IRENA RPGC 2024: TIC 2852 USD/kW, CF 42%, LCOE 0.079 USD/kWh'
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: onshore_wind
+  name: Wind onshore
+  values:
+    capex_kw: 1041
+    fixed_om_kw: 25.0
+    var_om_mwh: 0.0
+    fuel_mwh: 0.0
+    capacity_factor: 0.34
+    life_years: 25
+    capacity_credit: 0.15
+    flexibility: 0.25
+    emission_t_mwh: 0.0
+    water_m3_mwh: 0.01
+    gwp_kg_mwh: 11.0
+  citation:
+    standard: IRENA
+    edition: Renewable Power Generation Costs in 2024
+    locator: 'IRENA RPGC 2024: TIC 1041 USD/kW, CF 34%, LCOE 0.034 USD/kWh'
+    retrieved: '2026-12-30'
+    verification_status: verified
+- key: solar_pv
+  name: Solar PV (utility)
+  values:
+    capex_kw: 691
+    fixed_om_kw: 15.0
+    var_om_mwh: 0.0
+    fuel_mwh: 0.0
+    capacity_factor: 0.174
+    life_years: 25
+    capacity_credit: 0.1
+    flexibility: 0.2
+    emission_t_mwh: 0.0
+    water_m3_mwh: 0.02
+    gwp_kg_mwh: 45.0
+  citation:
+    standard: IRENA
+    edition: Renewable Power Generation Costs in 2024
+    locator: 'IRENA RPGC 2024: TIC 691 USD/kW, CF 17.4%, LCOE 0.043 USD/kWh'
+    retrieved: '2026-12-30'
+    verification_status: verified
+global_constants:
+  hours_per_year:
+    value: 8760
+    unit: h/yr
+    citation:
+      standard: ISO 8601 calendar conversion (365 d year)
+      edition: '2019'
+      locator: 'Definitional: 365*24 h; leap years ignored by convention in screening models'
+      retrieved: '2026-12-30'
+      verification_status: definitional
+  reference_environment:
+    t0_k: 298.15
+    p0_bar: 1.01325
+    citation:
+      standard: Szargut, Morris & Steward
+      edition: Exergy Analysis of Thermal, Chemical and Metallurgical Processes (1988)
+      locator: Standard reference environment T0=298.15 K, p0=1.01325 bar; also Kocher et al., EES 2026 (LCOEx framework)
+      retrieved: '2026-12-30'
+      verification_status: verified
+  chemical_exergy_szargut_model_ii:
+    substances:
+      ammonia:
+        chemical_exergy_kj_per_kmol: 337900.0
+        molar_mass_kg_per_kmol: 17.031
+        chemical_exergy_kwh_per_kg: 5.511192009342442
+      carbon_dioxide:
+        chemical_exergy_kj_per_kmol: 19870.0
+        molar_mass_kg_per_kmol: 44.01
+        chemical_exergy_kwh_per_kg: 0.12541341614279583
+      carbon_monoxide:
+        chemical_exergy_kj_per_kmol: 275100.0
+        molar_mass_kg_per_kmol: 28.01
+        chemical_exergy_kwh_per_kg: 2.728192312269427
+      ethanol:
+        chemical_exergy_kj_per_kmol: 1357700.0
+        molar_mass_kg_per_kmol: 46.069
+        chemical_exergy_kwh_per_kg: 8.18639190971996
+      hydrogen:
+        chemical_exergy_kj_per_kmol: 236100.0
+        molar_mass_kg_per_kmol: 2.01594
+        chemical_exergy_kwh_per_kg: 32.53238356961682
+      methane:
+        chemical_exergy_kj_per_kmol: 831650.0
+        molar_mass_kg_per_kmol: 16.043
+        chemical_exergy_kwh_per_kg: 14.399668945265157
+      methanol:
+        chemical_exergy_kj_per_kmol: 722300.0
+        molar_mass_kg_per_kmol: 32.042
+        chemical_exergy_kwh_per_kg: 6.261746735187843
+      natural_gas_ch4:
+        chemical_exergy_kj_per_kmol: 831650.0
+        molar_mass_kg_per_kmol: 16.043
+        chemical_exergy_kwh_per_kg: 14.399668945265157
+      nitrogen:
+        chemical_exergy_kj_per_kmol: 720.0
+        molar_mass_kg_per_kmol: 28.014
+        chemical_exergy_kwh_per_kg: 0.007139287499107589
+      oxygen:
+        chemical_exergy_kj_per_kmol: 3970.0
+        molar_mass_kg_per_kmol: 31.999
+        chemical_exergy_kwh_per_kg: 0.03446288252063433
+      water_liquid:
+        chemical_exergy_kj_per_kmol: 900.0
+        molar_mass_kg_per_kmol: 18.015
+        chemical_exergy_kwh_per_kg: 0.013877324451845684
+    citation:
+      standard: Szargut & Styrylska (1964) Model II; Szargut et al. 1988 tables
+      edition: as tabulated in Kocher et al., EES 2026, Table 1 cross-check
+      locator: kWh/kg = (kJ/kmol / molar mass kg/kmol) / 3600. H2 known basis discrepancy vs Kocher Table 1 (32.53
+        Szargut vs 38.50 HHV-based kWh/kg) is documented in docs/STANDARDS.md and never mixed.
+      retrieved: '2026-12-30'
+      verification_status: verified_with_documented_discrepancy
+  discount_rate_examples_user_supplied:
+    note: Discount_rate is ALWAYS a user input in EEFA calculations; these are cited example conventions only, never
+      silently applied.
+    examples:
+    - value: 0.05
+      citation:
+        standard: OECD-NEA/EPRI
+        edition: '2025'
+        locator: 5% real discount rate convention for LCOE medians
+        retrieved: '2026-12-30'
+        verification_status: verified
+    - value: 0.07
+      citation:
+        standard: IEA
+        edition: World Energy Outlook 2020 harmonisation
+        locator: 7% discount rate in technology-cost harmonisation
+        retrieved: '2026-12-30'
+        verification_status: verified
+carbon_methodologies_ref: docs/carbon/methodologies.yaml (separate versioned registry, D15)

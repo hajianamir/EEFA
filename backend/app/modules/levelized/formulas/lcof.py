@@ -5,6 +5,7 @@ Multi-product allocation: joint annual cost split by a selectable basis
 (energy / mass / economic-value). Allocated shares must sum to the joint total.
 """
 from __future__ import annotations
+from typing import Any
 from .common import crf
 
 def allocate_joint_costs(joint_annual_usd: float, shares: dict[str, float]) -> dict[str, float]:
@@ -17,7 +18,7 @@ def allocate_joint_costs(joint_annual_usd: float, shares: dict[str, float]) -> d
 
 def lcof_value(capex: float, opex_annual: float, feedstock_annual: float, discount_rate: float,
                lifetime_years: int, annual_mass_kg: float, lhv_mj_per_kg: float, product_share: float = 1.0,
-               joint_annual_usd: float | None = None) -> tuple[float, dict]:
+               joint_annual_usd: float | None = None) -> tuple[float, dict[str, Any]]:
     """Returns (USD/MWh_LHV, trace). If joint_annual_usd given, CAPEX+OPEX part is joint and allocated by product_share."""
     c = crf(discount_rate, lifetime_years)
     if joint_annual_usd is None:

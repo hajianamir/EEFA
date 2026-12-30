@@ -4,12 +4,13 @@ LCOA = [CRF*CAPEX + Annual_OPEX + H2_cost + N2_cost + Electricity_cost (+ NG/CCS
        / Annual_NH3_Production [t/yr]
 """
 from __future__ import annotations
+from typing import Any
 from .common import crf
 
 def lcoa_value(capex: float, opex_annual: float, h2_cost_annual: float, n2_cost_annual: float,
                electricity_cost_annual: float, ng_cost_annual: float, ccs_cost_annual: float,
                storage_transport_annual: float, discount_rate: float, lifetime_years: int,
-               annual_t_nh3: float) -> tuple[float, dict]:
+               annual_t_nh3: float) -> tuple[float, dict[str, Any]]:
     c = crf(discount_rate, lifetime_years)
     total = (c * capex + opex_annual + h2_cost_annual + n2_cost_annual + electricity_cost_annual
              + ng_cost_annual + ccs_cost_annual + storage_transport_annual)

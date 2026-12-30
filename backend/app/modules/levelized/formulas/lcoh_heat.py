@@ -7,11 +7,12 @@
    LCOH = [CRF*CAPEX + OPEX + FuelCost + HeatSourceCost] / Q_annual
 """
 from __future__ import annotations
+from typing import Any
 from .common import crf
 
 def task54_lcoh(initial_investment: float, subsidy: float, annual_om: float, tax_rate: float,
                 depreciation_annual: float, residual_value: float, annual_heat_kwh: float,
-                heat_degradation: float, discount_rate: float, years: int) -> tuple[float, dict]:
+                heat_degradation: float, discount_rate: float, years: int) -> tuple[float, dict[str, Any]]:
     numerator = float(initial_investment) - float(subsidy)
     denominator = 0.0
     for t in range(1, years + 1):
@@ -24,7 +25,7 @@ def task54_lcoh(initial_investment: float, subsidy: float, annual_om: float, tax
 
 def crf_lcoh_heat(capex: float, tes_capex: float, opex_annual: float, fuel_cost_annual: float,
                   heat_source_cost_annual: float, discount_rate: float, lifetime_years: int,
-                  annual_heat_kwh_th: float) -> tuple[float, dict]:
+                  annual_heat_kwh_th: float) -> tuple[float, dict[str, Any]]:
     c = crf(discount_rate, lifetime_years)
     annualized = c * (capex + tes_capex) + opex_annual + fuel_cost_annual + heat_source_cost_annual
     if annual_heat_kwh_th <= 0: raise ValueError("annual heat output must be positive")

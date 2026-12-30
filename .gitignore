@@ -6,3 +6,6 @@ node_modules/
 reports/
 logs/*.log
 backend/reports/
+*.db-wal
+*.db-shm
+.coverage

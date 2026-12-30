@@ -6,7 +6,7 @@ with the reason and the upgrade path. No citations are fabricated.
 
 ## Test evidence (this build)
 
-- `pytest backend/tests -q` → **71 passed** (20 base + 19 carrier (A10) + 32 levelized (B8)) (engine golden/hand-calc tests + API/integration:
+- `pytest backend/tests -q` → **113 passed** (20 base + 19 carrier (A10) + 32 levelized (B8) + 42 Phase-A remediation (D1–D15)) (engine golden/hand-calc tests + API/integration:
   project→scenario→compare→approve→report flow, role enforcement, carbon 422 enforcement).
 - `npm run build` (Next.js 16.5.3, TypeScript strict) → **compiled successfully**.
 - Live smoke: backend `/api/health` OK; frontend HTTP 200; `/api/cashflow` via the Next
@@ -42,6 +42,64 @@ with the reason and the upgrade path. No citations are fabricated.
 | 24 | Reports "Levelized Costs" section + appendix citations | **Pass** | HTML/XLSX/DOCX/PDF builders; test asserts section + sheet |
 | 25 | Reference-value tests pass, loop converged | **Pass** | Task54 goldens ±2%; IEA H2/LCOA bands; SWRO band; allocation ±0.1%; 71/71 pytest |
 
+
+## Phase A remediation criteria (D1–D15 — financial core)
+
+Evidence: `backend/tests/test_phase_a.py` (42 tests) + full-suite re-run (113 passed).
+Milestone: `docs/milestones/phase-a-financial-core.md`. Plan: `phase-a-remediation-plan.md`.
+
+| Defect | Fix | Test evidence |
+|---|---|---|
+| D1 | Measure CAPEX (per carrier line or explicit) enters project uses at close/measure year, depreciated | `test_d1_*` (3) |
+| D2 | Single CFADS definition; sculpting fixed-point iteration; DSCR reported = DSCR sized | `test_d2_*`, legacy `test_sculpted_debt_meets_target_approx` |
+| D3 | FIFO tax-loss ledger, configurable expiry + utilisation cap, jurisdiction recorded | `test_d3_*` |
+| D4 | Real IS/CFS/BS with sources=uses opening identity; balance check 0 (±0.05 rounding) every period | `test_d4_*` (5 parametrized), `test_d4_proforma_*` |
+| D5 | Construction+IDC, DSRA/MRA, commitment fees, insurance/land/contract O&M escalations, multi-rate inflation, FX multi-currency, VAT, WHT, PPA/merchant/capture curves, curtailment/availability, capacity+ancillary revenue, mid-year, sub-annual periods, XIRR dates, multi-tranche/floating debt, covenants+equity cure, asset-sale recapture, distinct decommissioning, WC components, green fees/other items | `test_d5_*` (5) |
+| D6 | LCOE screening labeled; bankable post-tax levered LCOE (equity-NPV-zero price); reduces to screening at tax=0/debt=0; OECD-NEA/EPRI 2025 NOAK band test (56–87) | `test_d6_*` (2) |
+| D7 | VALCOE: IEA structure, absolute-flexibility path or labeled heuristic; Firm LCOE: simplified firming model or labeled heuristic; LCOS discounted with degradation/replacement | `test_d7_*` (3) |
+| D8 | Emissions = driver-saved × dimensionally correct EF (water: kWh saved × grid EF; air: kWh × grid EF); water EI monetized at electricity tariff | `test_d8_*` |
+| D9 | Carriers declare `savings_driver`, delegate `monetize_year1`/`driver_saved`/`co2e_avoided_t`; finance_ready lines carry driver qty/unit/price + measure CAPEX | `test_d8_d9_*` |
+| D10 | Pydantic v2 `FinanceInput(extra="forbid")`; unknown technology/typo keys raise clear English errors (422 via API) | `test_d10_*` |
+| D11 | Per-field + cross-field validators (capacity>0, CF∈(0,1], life≥1, discount>−1, debt_fraction∈[0,1], …) | `test_d11_*` (10 parametrized) |
+| D12 | `irr_all` (all roots), XIRR with real dates, mid-year discounted payback | `test_d12_*` |
+| D13 | MC histogram counts; VaR/CVaR signed loss units + magnitudes from full distribution; NPV/IRR/LCOE/min-DSCR distributions; Gaussian-copula correlation; Geweke convergence; lognormal guard; seeded | `test_d13_*` (2) |
+| D14 | Sensitivity validates existence/numeric (technology-default resolution, never 0); two-way grid; driver analysis with variance shares; spider series | `test_d14_*` |
+| D15 | `direct_measurement=None` default + removal blocking; `docs/carbon/methodologies.yaml` + JSON Schema validation test; methodology buffer/uncertainty caps with warnings; CBDC state machine with escrow/atomic DvP/reconciliation, labeled simulation | `test_d15_*` (3) |
+
+Honest residual notes (Phase A exit): structured assumption registry (D30) and
+module packaging (D16) are Phase B/D work — Phase A stores citations as before
+except the carbon registry and valuation reference constants. The bankable-LCOE
+reference test asserts the OECD-NEA/EPRI published *range* (56–87), not the
+median point, because country submissions/discount conventions differ.
+
+## Phase B — backend hardening (D16–D22) — 2026-12-30, v1.4.0
+
+| ID | Fix | Evidence |
+|---|---|---|
+| D16 | Real modular packages: `app/core/` (config/models/db/security/logging/errors), `app/repositories.py`, `app/outbox.py`, `app/cli.py`; import-linter layering contracts | `lint-imports` 4 KEPT (`backend/.importlinter`) |
+| D17 | Outbox dispatcher thread: idempotent delivery (`processed_events`), backoff retries, dead-letter after max attempts, health lag/dead metrics, declared subscribers | `test_outbox_dispatcher_publishes_idempotently`, `test_outbox_dead_letter_after_max_attempts` |
+| D18 | SQLAlchemy 2.x + Alembic; PostgreSQL primary, SQLite fallback (WAL/FK); single-transaction writes; redacted DB URL in health | `test_alembic_upgrade_head_creates_schema` |
+| D19 | JWT (HS256) + PBKDF2 + RBAC from verified claims only; role headers ignored; seeded users with env passwords; audit actor = token user | `test_unauthenticated_requests_rejected`, `test_role_header_spoofing_ignored`, `test_manager_token_can_approve` |
+| D20 | Unified error envelope `{error:{code,message,field_errors,request_id}, detail}` | `test_error_envelope_shape`, `test_validation_envelope_422` |
+| D21 | Structured JSON logging + `X-Request-ID` mint/echo | `test_request_id_echoed`; live logs |
+| D22 | Single version truth (`backend/pyproject.toml` = 1.4.0; frontend mirrors); Typer CLI (`db upgrade/seed`, `user create`, `outbox stats/dispatch`, `version`) | `test_cli_version_matches_pyproject` |
+
+Suite: **129 passed** (113 + 16 Phase-B); ruff F/E9 clean; coverage 84%.
+Details: `docs/milestones/phase-b-backend-hardening.md`.
+
+## Phase C — frontend rebuild (D23–D28) — 2026-12-30, v1.5.0
+
+| ID | Fix | Evidence |
+|---|---|---|
+| D23 | Tailwind v4 + shadcn/Radix UI (Slot/Label/Select/Switch/Tabs, CVA), TanStack Query + Table v8, **Plotly replaces Recharts** (dep removed), react-hook-form + zod (login, LCOE) | `frontend/components/ui/*`, `components/Chart.tsx`; build 26 routes, typecheck clean |
+| D24 | Design tokens as CSS variables (light/dark `[data-theme]`), Tailwind `@theme inline` mapping | `frontend/app/globals.css` |
+| D25 | WCAG 2.2 AA: skip link, focus-visible rings, ≥40px targets, htmlFor labels, aria-describedby wiring, chart text alternatives, aria-current, alert roles | `components/ui.tsx`, `components/Chart.tsx`; axe spec execution pending CI (see D28) |
+| D26 | Traceability retained in UI: formula strips, standards badges, dashboard API/outbox transparency | dashboard health chip |
+| D27 | JWT login page + route guard; role authority from token only (client role switcher removed); 401 → re-login; SSE `?access_token=` | `app/login/page.tsx`, `lib/api.ts`; live smoke: unauthenticated → 401 |
+| D28 | Playwright + axe-core spec for the JWT flow (redirect, wrong-password, role denial, wcag2a/aa scans) | `frontend/tests/e2e.spec.ts`, `playwright.config.ts` — **not yet executed** (no browser in sandbox); CI gate |
+
+Details: `docs/milestones/phase-c-frontend-rebuild.md`.
+
 ## Requirement mapping (brief §12)
 
 | # | Criterion | Status | Evidence / deviation |
@@ -53,13 +111,45 @@ with the reason and the upgrade path. No citations are fabricated.
 | 5 | Reporting DOCX/PDF/XLSX/HTML + narrative + audit | **Pass** | Report endpoints for all 4 formats (XLSX exercised in tests), driver narrative function, outbox/audit rows per generation. |
 | 6 | Help Center + USER_MANUAL.pdf | **Pass** | Searchable Help Center (11 articles, formulas, standards, examples, limitations, glossary); docs/USER_MANUAL.pdf generated. |
 | 7 | WCAG 2.2 AA / EN 301 549 | **Partial** | Implemented: labels+hints, aria-describedby errors, focus-visible, 40px targets, table scope/caption, chart text alternatives, consistent (?) help (3.2.6), skip link. axe-core E2E spec provided (`frontend/tests/e2e.spec.ts`) but not executed in sandbox (no browser) — run in CI with Playwright to close. |
-| 8 | Full suite passes, loop converged | **Pass (backend)** | 71/71 pytest; frontend build pass (24 routes); live smoke pass incl. /api/v1 carriers & savings. Playwright E2E pending CI (see #7). |
+| 8 | Full suite passes, loop converged | **Pass (backend)** | 129/129 pytest; ruff clean; import-linter 4/4 KEPT; coverage 84%; frontend build 26 routes + typecheck clean (Phase C stack). Playwright/axe execution pending CI browser (see #7). |
 | 9 | Entirely English | **Pass** | UI, reports, help, logs, docs in English. |
 | 10 | Extensibility | **Pass** | CONTRIBUTING.md + `backend/app/modules/_template.py` + technology registry (no core edits to add a technology). |
 
 ## Known deviations (documented decisions, brief §13)
 
-1. **Database**: SQLite default (repository layer), PostgreSQL swap via `EEFA_DB` — §4.4 fallback path, logged by start.bat.
-2. **Auth**: role header (`x-user-role`: analyst/reviewer/manager) instead of Clerk/Auth.js — appropriate for a single-machine Windows app; approval workflow enforced server-side.
+1. **Database**: PostgreSQL primary via `EEFA_DB` (SQLAlchemy/Alembic, Phase B); SQLite is the §4.4 fallback (WAL + FK enforcement), surfaced in `/api/v1/health`.
+2. **Auth**: JWT Bearer tokens + server-side RBAC (analyst/reviewer/manager/admin) since Phase B (v1.4.0) — `X-User-Role` headers carry no authority. Dev seed passwords/JWT fallback secret are local-only with loud warnings; production sets `EEFA_JWT_SECRET` + `EEFA_SEED_*_PASSWORD` (see `backend/.env.example`).
 3. **CBDC/carbon**: simulation with hash-chained ledger (no real chain/registry) — labelled in UI, manual and here.
 4. **Heavy libraries** (PyPSA, Sienna, Prophet, web3.py…): extension points with correct fallback algorithms shipped; justification in STANDARDS.md (brief §2 allows "or justify alternatives").
+
+
+## Phase D — standards & compliance (D29–D33) — v1.6.0
+
+| Req | Item | Status | Evidence |
+|---|---|---|---|
+| D29 | Structured citations: assumptions registry YAML+JSON-Schema; every tech parameter cited (standard, edition, locator, retrieved 2026-12-30); global constants (8760h, T₀/p₀, Szargut exergy 11 substances); parity test vs code | **FIXED** | `docs/assumptions/assumptions.yaml` (schema-validated), `docs/assumptions/assumptions.schema.json`, `test_d29_*` ×7 |
+| D30 | Claims matrix mapping every user-facing claim to STD-IMPL / LABELED-HEURISTIC / SIMULATION evidence; 3 rows honestly PARTIAL | **FIXED** | `docs/CLAIMS_MATRIX.md` (18 rows) |
+| D31 | Machine-verifiable compliance: `scripts/check_compliance.py` — 22 checks incl. registry parity, version truth, BLOCKERS, live API probe, all §7 gates; exit 0 | **FIXED** | gate output: 22/22 PASS (logs/test-loop.log) |
+| D32 | Quality gates: pytest+coverage≥70 (actual 84%), ruff clean, **mypy --strict 0 errors entire backend** (470→0; typed Mapped models), bandit 0, import-linter 4/4 KEPT, npm audit 0, pip-audit clean modulo 1 documented no-fix exception (pillow CVE-2026-137940, no fixed release exists) | **FIXED** | gate §D32 lines; exception waived explicitly in code with rationale |
+| D33 | Convergence: per-phase test-loop logs, BLOCKERS.md created empty and enforced; per-phase milestone docs | **FIXED** | `logs/test-loop.log`, `docs/milestones/phase-{a,b,c,d}-*.md`, `docs/BLOCKERS.md` |
+
+Phase-D fixes beyond the checklist: two silent except-pass sites now log
+(B110), seeded-RNG/token_type justified nosec (B311/B105), venv upgraded
+(pillow/setuptools), SQLAlchemy models converted Column→typed Mapped
+(schema-identical; Alembic 0001 untouched).
+
+
+## Phase E — verification close-out (v1.7.0)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Static a11y verification (all row-13 features in code) | **VERIFIED** | grep audit 2026-12-30: skip link, focus-visible, aria-describedby, chart role=img/aria-label, aria-current present; nav min-height raised to 40px |
+| E2E/axe spec currency (strings vs current UI) | **VERIFIED statically** | All asserted strings matched (dashboard, savings display names via API registry, levelized toast) |
+| Playwright/axe execution | **PENDING (environment)** | Sandbox egress blocks cdn.playwright.dev (http=000, curl exit 35); no local browser. Run in CI: `npx playwright install chromium && npx playwright test` |
+| start.bat clean-host integrity | **FIXED statically; execution pending** | Missing :refreshpath defined; requirements.lock regenerated (85 pins incl. Phase-B deps); Python floor check. Windows run pending |
+| Docs claims truth (README/ARCHITECTURE) | **FIXED** | Recharts/x-user-role/WCAG overclaims corrected to match CLAIMS_MATRIX |
+| Full gate + live smoke at 1.7.0 | **PASS** | 22/22; NPV 4,444,961.09 / minDSCR 2.1580460687691394 / balance 0.0 |
+
+All phases A–E complete. Remaining items are the three environment-bound
+verifications above (browser execution, Windows host, live PostgreSQL),
+tracked as PARTIAL in `docs/CLAIMS_MATRIX.md`.

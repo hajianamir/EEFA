@@ -22,9 +22,12 @@ export default function ValcoePage() {
   const set = (k: string) => (v: number) => setF(s => ({ ...s, [k]: v }));
   return (
     <ModuleShell title="VALCOE — Value-Adjusted LCOE" moduleCode="5.1" helpSlug="valcoe"
-      purpose={`IEA method: LCOE adjusted for energy, capacity and flexibility value of ${tech.label} relative to the system average (capacity credit ${tech.capacity_credit}, flexibility index ${tech.flexibility}).`}
+      purpose={`IEA VALCOE structure: LCOE adjusted for energy, capacity and flexibility value of ${tech.label} relative to the system average (capacity credit ${tech.capacity_credit}, flexibility index ${tech.flexibility}). The flexibility component is standards-based only when absolute flexibility values (USD/MWh) from a system study are supplied; otherwise it is labeled an indicative heuristic.`}
       standards={["IEA VALCOE (2020)", "OECD-NEA/EPRI 2025"]}>
       <ErrorNotice msg={err} />
+      {r?.method === "indicative_heuristic" && (
+        <div className="notice" role="note"><strong>Indicative heuristic:</strong> {r.warnings?.[0] || "Flexibility adjustment uses a peaking-plant proxy, not IEA system-dispatch flexibility values."}</div>
+      )}
       <div className="grid kpis">
         <KpiCard label="LCOE (USD/MWh)" value={r ? fmt2(r.lcoe_usd_mwh) : "—"} />
         <KpiCard label="VALCOE (USD/MWh)" value={r ? fmt2(r.valcoe_usd_mwh) : "—"} tone={r && r.valcoe_usd_mwh < r.lcoe_usd_mwh ? "pos" : "neg"}

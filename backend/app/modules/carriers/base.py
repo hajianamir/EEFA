@@ -10,6 +10,25 @@ Generic savings formulas (A3.2):
   CO2e_avoided      = NetSavings * EmissionFactor
   Simple_Payback    = CAPEX_measure / Year1_Savings ; NPV_measure = PV_Savings - CAPEX_measure
 Units follow ISO 80000 / NIST SP 811 (SI canonical units per carrier).
+
+Phase-A remediation (D8/D9): monetisation and emissions are **delegated to
+each carrier**. Every carrier declares a ``savings_driver`` (the physical
+quantity that is actually saved: energy_kwh, volume_m3, mass_kg, fuel_unit,
+thermal_kwh ...) and implements:
+
+* ``driver_saved(v, ctx)``  -> {driver, quantity, unit}: dimensionally correct saved quantity
+* ``monetize_year1(v, ctx)`` -> USD/year1 = driver_saved x driver price (tiered where applicable)
+* ``co2e_avoided_t(v, ctx)`` -> tCO2e = driver_saved x driver-specific EF (dimensionally correct EF)
+
+The generic ``emission_factor(v)`` (kg per canonical unit) remains the default
+for carriers whose canonical unit *is* the driver unit with a fixed EF
+(electricity MWh, gas Nm3, fuels, heat GJ, hydrogen kg). Carriers whose
+emissions depend on energy intensity (water) or on a different physical
+driver (compressed air: kWh) override the delegated methods. A product whose
+dimensions do not match the declared driver is impossible by construction:
+the finance_ready mapping produced by savings.aggregate_savings carries the
+driver quantity/unit/price explicitly, and build_cashflow multiplies only
+driver-consistent pairs.
 """
 from __future__ import annotations
 from abc import ABC, abstractmethod
@@ -43,6 +62,9 @@ class CarrierBase(ABC):
     fields: list[dict[str, Any]] = []
     # published-range checks: {field,min,max,message,value_in_range_fn?} evaluated on values
     range_checks: list[dict[str, Any]] = []
+    # Phase-A (D9): the physical driver of savings + how it is monetised.
+    savings_driver: str = "canonical_unit"
+    monetization_rule: str = "net_savings (canonical unit) x tariff_year1"
 
     # --- subclass hooks -----------------------------------------------------
     @abstractmethod
@@ -85,13 +107,31 @@ class CarrierBase(ABC):
             raise ValueError(f"Unknown unit conversion {from_unit}->{to_unit} for {self.carrier_id}. Available: {sorted(units)}")
         return float(value) * units[from_unit] / units[to_unit]
 
+    # --- Phase-A delegated monetisation / driver / emissions (D8/D9) ----------
+    def driver_saved(self, v: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        """Dimensionally correct saved-quantity dict {driver, quantity, unit}."""
+        return {"driver": self.savings_driver, "quantity": ctx["net_savings"], "unit": self.unit_canonical}
+
+    def monetize_year1(self, v: dict[str, Any], ctx: dict[str, Any]) -> float:
+        """Year-1 USD savings. Default: tiered tariff difference if tiers are
+        supplied, else net_savings x tariff_year1 (driver = canonical unit)."""
+        tiers = v.get("tiers") if isinstance(v.get("tiers"), list) and v.get("tiers") else None
+        if tiers:
+            return float(tiered_cost(ctx["baseline_consumption"], tiers) - tiered_cost(ctx["project_consumption"], tiers))
+        return float(ctx["net_savings"] * float(v.get("tariff_year1", 0.0) or 0.0))
+
+    def co2e_avoided_t(self, v: dict[str, Any], ctx: dict[str, Any]) -> float:
+        """Avoided emissions in tonnes. Default: net_savings x EF(kg/canonical unit)/1000
+        (correct only when EF is per canonical driver unit; override otherwise)."""
+        return float(ctx["net_savings"] * ctx["emission_factor_kg_per_unit"] / 1000.0)
+
     def extras(self, v: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
         return {}
 
     def validate(self, v: dict[str, Any]) -> tuple[list[str], list[str]]:
         """Returns (errors, warnings). Errors block; warnings recorded in trace/report appendix (A11)."""
         errors, warnings = [], []
-        def num(k):
+        def num(k: Any) -> Any:
             x = v.get(k); return float(x) if isinstance(x, (int, float)) else None
         for k in ("baseline_consumption_value", "project_consumption_value", "baseline_consumption", "project_consumption"):
             x = num(k)
@@ -134,25 +174,38 @@ class CarrierBase(ABC):
         loss_adj = gross * (lb - lp)
         net = gross + loss_adj
         tiers = v.get("tiers") if isinstance(v.get("tiers"), list) and v.get("tiers") else None
-        if tiers:
-            year1 = tiered_cost(base_cons, tiers) - tiered_cost(proj_cons, tiers)
-        else:
-            tariff = float(v.get("tariff_year1", 0.0) or 0.0)
-            year1 = net * tariff
         years = int(v.get("lifetime_years", 20)); disc = float(v.get("discount_rate", 0.07)); esc = float(v.get("escalation_rate", 0.02))
         capex = float(v.get("capex_measure", 0.0) or 0.0)
-        series = [year1 * (1 + esc) ** t for t in range(years)]
-        pv = pv_of_savings(year1, esc, disc, years)
         ef = self.emission_factor(v)
         ei_b, ei_p = self.energy_intensity(v)
-        ctx = {"baseline_consumption": base_cons, "project_consumption": proj_cons, "gross_savings": gross,
-               "loss_adjustment": loss_adj, "net_savings": net, "year1_savings_usd": year1}
+        # Energy balance (D8): saved energy = baseline energy - project energy
+        # (volume effect included; previously only the intensity difference x
+        # project volume was counted, missing the volume-driven savings).
+        energy_b = ei_b * base_cons; energy_p = ei_p * proj_cons; energy_saved = energy_b - energy_p
+        ctx: dict[str, Any] = {"baseline_consumption": base_cons, "project_consumption": proj_cons, "gross_savings": gross,
+               "loss_adjustment": loss_adj, "net_savings": net,
+               "emission_factor_kg_per_unit": ef,
+               "baseline_energy_intensity_kwh_per_unit": ei_b, "project_energy_intensity_kwh_per_unit": ei_p,
+               "baseline_energy_kwh": energy_b, "project_energy_kwh": energy_p, "energy_saved_kwh": energy_saved}
+        # Delegated monetisation + driver + emissions (D9): each carrier decides
+        # the dimensionally correct product; the base class never multiplies a
+        # canonical-unit quantity by an incompatible tariff itself.
+        year1 = self.monetize_year1(v, ctx)
+        driver_info = self.driver_saved(v, ctx)
+        co2e_t = self.co2e_avoided_t(v, ctx)
+        ctx["year1_savings_usd"] = year1; ctx["driver_saved"] = driver_info
+        if year1 == 0 and (driver_info["quantity"] or 0) not in (0, 0.0):
+            warnings.append(f"No monetisation price supplied for driver '{driver_info.get('driver')}' ({self.monetization_rule}); year1_savings_usd = 0.")
+        series = [year1 * (1 + esc) ** t for t in range(years)]
+        pv = pv_of_savings(year1, esc, disc, years)
         extras = {}
         try: extras = self.extras(v, ctx)
         except Exception as ex: warnings.append(f"Carrier-specific extras failed: {ex}")
         return {
             "carrier_id": self.carrier_id, "display_name": self.display_name, "group": self.group,
             "unit_canonical": self.unit_canonical,
+            "savings_driver": driver_info.get("driver"), "driver_saved": driver_info,
+            "monetization_rule": self.monetization_rule,
             "baseline_consumption": round(base_cons, 6), "project_consumption": round(proj_cons, 6),
             "gross_savings": round(gross, 6), "loss_adjustment": round(loss_adj, 6), "net_savings": round(net, 6),
             "tariff_year1": float(v.get("tariff_year1", 0.0) or 0.0), "tiered_tariff_used": bool(tiers),
@@ -161,14 +214,18 @@ class CarrierBase(ABC):
             "pv_savings_usd": round(pv, 2), "capex_measure_usd": capex,
             "simple_payback_years": (round(capex / year1, 3) if year1 > 0 else None),
             "npv_measure_usd": round(pv - capex, 2),
-            "emission_factor_kg_per_unit": ef, "co2e_avoided_t": round(net * ef / 1000.0, 6),
+            "emission_factor_kg_per_unit": ef, "co2e_avoided_t": round(co2e_t, 6),
+            "energy_kwh": {"baseline": round(energy_b, 3), "project": round(energy_p, 3), "saved": round(energy_saved, 3)},
             "energy_intensity": {"baseline_kwh_per_unit": ei_b, "project_kwh_per_unit": ei_p,
                                  "improvement_kwh_per_unit": ei_b - ei_p,
-                                 "energy_saved_kwh": round((ei_b - ei_p) * proj_cons, 3)},
+                                 "energy_saved_kwh": round(energy_saved, 3)},
             "extras": extras, "warnings": warnings,
             "citations": {f["key"]: f.get("source", "") for f in self.fields if f.get("source")},
             "trace": {"formulas": ["Net = Gross + Gross*(loss_base-loss_proj)", "PV = sum Year1*(1+esc)^t/(1+r)^(t+1)",
-                                   "CO2e_t = Net*EF_kg/1000", "Payback = CAPEX/Year1", "NPV_measure = PV - CAPEX"],
+                                   "Year1 = monetize_year1(v, ctx) [carrier-delegated, driver-consistent]",
+                                   "CO2e_t = co2e_avoided_t(v, ctx) [carrier-delegated, dimensionally correct EF]",
+                                   "energy_saved_kwh = EI_base*Cons_base - EI_proj*Cons_proj",
+                                   "Payback = CAPEX/Year1", "NPV_measure = PV - CAPEX"],
                       "inputs_financial": {"lifetime_years": years, "discount_rate": disc, "escalation_rate": esc, "capex_measure": capex},
                       "loss_rates": {"baseline": lb, "project": lp}},
         }

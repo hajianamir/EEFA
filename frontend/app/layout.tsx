@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import Chrome from "@/components/Chrome";
+import Providers from "@/components/Providers";
 
 export const metadata: Metadata = {
   title: "EEFA — Energy Economy & Financial Analysis",
@@ -12,7 +13,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <a className="skip" href="#main">Skip to main content</a>
-        <Chrome>{children}</Chrome>
+        <Providers>
+          <Chrome>{children}</Chrome>
+        </Providers>
       </body>
     </html>
   );

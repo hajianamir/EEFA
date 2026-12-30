@@ -2,7 +2,6 @@
 Public API is importable from app.modules.assumptions; cross-module calls use public functions only.
 """
 from __future__ import annotations
-import math, random, statistics
 from typing import Any
 
 TECHNOLOGIES: dict[str, dict[str, Any]] = {

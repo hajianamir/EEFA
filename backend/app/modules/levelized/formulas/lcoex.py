@@ -11,6 +11,7 @@ Fuel/chemical: Ex = m * ex_specific (Szargut, Morris & Steward 1988, Model II,
 Water:        liquid-water chemical exergy ~ 900 kJ/kmol = 0.0139 kWh/m3 (negligible).
 """
 from __future__ import annotations
+from typing import Any
 from .common import crf
 
 # Szargut et al. (1988) Model II standard molar chemical exergy [kJ/kmol] and molar mass [kg/kmol]
@@ -52,7 +53,7 @@ def lcoex_from_energy_cost(levelized_energy_cost: float, f_e: float) -> float:
     return levelized_energy_cost / f_e
 
 def lcoex_chain(lcoex_in: float, eta_ex: float, capex: float, opex_annual: float, discount_rate: float,
-                lifetime_years: int, ex_out_annual_kwh: float) -> tuple[float, dict]:
+                lifetime_years: int, ex_out_annual_kwh: float) -> tuple[float, dict[str, Any]]:
     """LCOEx_out = LCOEx_in/eta_ex + CRF*(CAPEX + PV(OPEX)) / Ex_out_annual."""
     if not (0 < eta_ex <= 1): raise ValueError("exergetic efficiency must be in (0,1]")
     if ex_out_annual_kwh <= 0: raise ValueError("annual exergy output must be positive")

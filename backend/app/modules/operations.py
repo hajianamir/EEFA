@@ -2,11 +2,13 @@
 Public API is importable from app.modules.operations; cross-module calls use public functions only.
 """
 from __future__ import annotations
-import math, random, statistics
 from typing import Any
+import math, statistics
+# Seeded RNG for synthetic dispatch profiles: deterministic simulation, not security-sensitive.
+import random  # nosec B311
 
-def _profile(kind, seed=7):
-    rng = random.Random(seed); out = []
+def _profile(kind: Any, seed: Any=7) -> Any:
+    rng = random.Random(seed); out = []  # nosec B311
     for h in range(8760):
         hod = h % 24; doy = h // 24
         if kind == "solar_pv": v = max(0.0, math.sin(math.pi * (hod-6)/12)) * (0.75 + 0.25*math.sin(2*math.pi*doy/365)) * rng.uniform(0.6, 1.0) if 6 <= hod <= 18 else 0.0
@@ -16,7 +18,7 @@ def _profile(kind, seed=7):
         out.append(min(1.0, max(0.0, v)))
     return out
 
-def dispatch(technology, capacity_mw, demand_mw=100.0, storage_mwh=0.0, storage_power_mw=0.0, round_trip_efficiency=0.88, dsm_shiftable_pct=0.0):
+def dispatch(technology: Any, capacity_mw: Any, demand_mw: Any=100.0, storage_mwh: Any=0.0, storage_power_mw: Any=0.0, round_trip_efficiency: Any=0.88, dsm_shiftable_pct: Any=0.0) -> Any:
     prof = _profile(technology); cap_mw = float(capacity_mw)
     soc = storage_mwh * 0.5; gen_tot = served = curt = charged = discharged = 0.0; sample = []
     eff_c = math.sqrt(round_trip_efficiency); eff_d = eff_c
@@ -31,14 +33,14 @@ def dispatch(technology, capacity_mw, demand_mw=100.0, storage_mwh=0.0, storage_
         elif net < 0:
             d = min(-net, storage_power_mw, soc * eff_d if storage_mwh else 0.0)
             soc -= d / eff_d; discharged += d
-        deficit = max(0.0, dem - gen - d); served += gen - curt if False else min(gen, dem) + d
+        served += min(gen, dem) + d
         gen_tot += gen
         if h < 48: sample.append({"hour": h, "generation_mw": round(gen,3), "demand_mw": round(dem,3), "storage_mwh": round(soc,2), "curtailment_mw": round(max(0.0, net-c),3)})
     return {"annual_generation_mwh": gen_tot, "storage_charged_mwh": charged, "storage_discharged_mwh": discharged,
             "curtailment_mwh": curt, "curtailment_pct_generation": (curt/gen_tot*100 if gen_tot else 0.0),
             "average_capacity_factor": gen_tot/(cap_mw*8760) if cap_mw else 0.0, "sample_48h": sample}
 
-def holt_forecast(series, periods=12, alpha=0.4, beta=0.2):
+def holt_forecast(series: Any, periods: Any=12, alpha: Any=0.4, beta: Any=0.2) -> Any:
     if len(series) < 2: raise ValueError("series needs >=2 points")
     level = float(series[0]); trend = float(series[1]-series[0]); fitted = []
     for i, y in enumerate(series):
@@ -52,7 +54,7 @@ def holt_forecast(series, periods=12, alpha=0.4, beta=0.2):
     sigma = statistics.pstdev(resid) if len(resid)>1 else 0.0
     return {"forecast": fc, "lower_80": [f-1.28*sigma for f in fc], "upper_80": [f+1.28*sigma for f in fc], "sigma": sigma, "level": level, "trend": trend}
 
-def predictive_maintenance_cost(age_years, base_cost_kw_yr=15.0, weibull_shape=2.0, weibull_scale=30.0, capacity_kw=1000.0):
+def predictive_maintenance_cost(age_years: Any, base_cost_kw_yr: Any=15.0, weibull_shape: Any=2.0, weibull_scale: Any=30.0, capacity_kw: Any=1000.0) -> Any:
     # Weibull hazard h(t) = (k/L)(t/L)^(k-1); expected corrective cost rises with age.
     t = max(float(age_years), 0.01)
     hazard = (weibull_shape/weibull_scale) * (t/weibull_scale) ** (weibull_shape-1)

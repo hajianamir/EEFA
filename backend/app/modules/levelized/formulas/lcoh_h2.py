@@ -6,10 +6,11 @@ Stack replacement: recurring CAPEX (fraction of plant CAPEX) every `interval` ye
 annualized as CRF * PV(replacements).
 """
 from __future__ import annotations
+from typing import Any
 from .common import crf
 
 def stack_replacement_annual(capex: float, stack_pct_of_capex: float, interval_years: int,
-                             lifetime_years: int, discount_rate: float) -> tuple[float, dict]:
+                             lifetime_years: int, discount_rate: float) -> tuple[float, dict[str, Any]]:
     if stack_pct_of_capex <= 0 or interval_years <= 0:
         return 0.0, {"replacement_years": [], "pv_replacements": 0.0}
     years, t = [], int(interval_years)
@@ -23,7 +24,7 @@ def stack_replacement_annual(capex: float, stack_pct_of_capex: float, interval_y
 def crf_lcoh_h2(capex: float, stack_annual: float, opex_annual: float, electricity_cost_annual: float,
                 feedstock_cost_annual: float, water_cost_annual: float, byproduct_revenue_annual: float,
                 compression_storage_annual: float, discount_rate: float, lifetime_years: int,
-                annual_kg: float) -> tuple[float, dict]:
+                annual_kg: float) -> tuple[float, dict[str, Any]]:
     c = crf(discount_rate, lifetime_years)
     annualized = (c * capex + stack_annual + opex_annual + electricity_cost_annual
                   + feedstock_cost_annual + water_cost_annual + compression_storage_annual - byproduct_revenue_annual)

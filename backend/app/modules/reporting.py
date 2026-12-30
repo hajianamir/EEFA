@@ -4,7 +4,7 @@ Public API is importable from app.modules.reporting; cross-module calls use publ
 from __future__ import annotations
 from typing import Any
 
-def driver_narrative(base_result, sens_result) -> list[str]:
+def driver_narrative(base_result: Any, sens_result: Any) -> list[str]:
     """Plain-English driver analysis for reports (Section 6.3)."""
     lines, base_npv = [], (base_result.get("indicators") or {}).get("npv_usd")
     tornado = (sens_result or {}).get("tornado", [])

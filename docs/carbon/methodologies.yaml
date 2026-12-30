@@ -1,0 +1,160 @@
+# Carbon methodology registry (Phase A, D15).
+# Structured, versioned replacement for the former hardcoded dict.
+# Honesty note: `ccp_listed: true` records that the methodology appeared on the
+# ICVCM CCP-approved list at registry-seed time. `verification_status` is
+# "seed_unverified" until each entry is rechecked against the current ICVCM
+# Coverage / GCP guidance (see source_url) — approvals/validity are left null
+# rather than fabricated. buffer_pct / uncertainty_cap_pct are null where the
+# methodology document has not been transcribed yet; the engine then applies
+# the documented EEFA defaults with an explicit warning (never silently).
+registry_version: "2026.1"
+uncertainty_deduction_cap_pct: 30
+uncertainty_cap_note: >-
+  EEFA registry rule: the uncertainty deduction applied to gross credits is
+  capped at this percentage; inputs above the cap are warned (not silently
+  accepted and not errored). Transcribe methodology-specific caps here as
+  they are verified.
+methodologies:
+  - methodology_id: VMR0017
+    name: "Verra VCS — Grid-connected renewable electricity generation"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Emission reductions from grid-connected renewable electricity generation"
+    removal_type: "reduction"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: VM0047
+    name: "Verra VCS — Afforestation, Reforestation and Revegetation (ARR)"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "ARR removal projects (nature-based removals: direct measurement required)"
+    removal_type: "nature-based"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: VM0044
+    name: "Verra VCS — Biochar Utilisation in Soil and Construction Materials"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Biochar carbon-removal projects (direct measurement required for the removal claim)"
+    removal_type: "removal"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: VM0045
+    name: "Verra VCS — Improved Forest Management"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "IFM emission reductions/removals (nature-based: direct measurement required)"
+    removal_type: "nature-based"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: ACM0001
+    name: "CDM ACM0001 — Flaring or use of landfill gas"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Landfill-gas flaring/use emission reductions"
+    removal_type: "reduction"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: ACM0008
+    name: "CDM ACM0008 — Coal mine methane capture and destruction"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Coal-mine methane emission reductions"
+    removal_type: "reduction"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: VM0050
+    name: "Verra VCS — Efficient cookstoves (household devices)"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Household-device (cookstove) emission reductions"
+    removal_type: "reduction"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: VM0052
+    name: "Verra VCS — Coal transition / mine-closure mitigation"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Coal-transition emission reductions (seed label: 'CCP-approved 2026' in the legacy registry — date unverified)"
+    removal_type: "reduction"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: GS-RECH
+    name: "Gold Standard — Reduced Emissions from Cooking and Heating (RECH)"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Cooking/heating device emission reductions"
+    removal_type: "reduction"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: GS-MECD
+    name: "Gold Standard — Metered Energy Cooking Devices (MECD)"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Metered cooking-device emission reductions"
+    removal_type: "reduction"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"
+  - methodology_id: GS-JUST
+    name: "Gold Standard — JUST (fossil generator replacement)"
+    version: null
+    approval_body: "ICVCM CCP eligibility list (seed — verify before issuance)"
+    approval_date: null
+    validity: null
+    source_url: "https://icvcm.org/ccp/"
+    applicability: "Fossil-generator replacement emission reductions (seed label verified pending)"
+    removal_type: "reduction"
+    buffer_pct: null
+    uncertainty_cap_pct: null
+    ccp_listed: true
+    verification_status: "seed_unverified"

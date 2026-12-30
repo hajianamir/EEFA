@@ -57,7 +57,7 @@ class LCOEx(LevelizedMetricBase):
         {"field": "t0_k", "min": 273.15, "max": 310.0, "unit": "K", "message": "Reference environment usually 298.15 K (25 °C); sensitivity reported in trace."},
     ]
 
-    def validate(self, v):
+    def validate(self, v: Any) -> Any:
         e, w = super().validate(v)
         if float(v.get("eta_ex", 0) or 0) <= 0: e.append("eta_ex (exergetic efficiency) is mandatory and must be > 0 (B1.6).")
         m = self.merged_values(v)

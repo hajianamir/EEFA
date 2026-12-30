@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Chart } from "@/components/Chart";
 import { postJSON } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, defaultsFor, fmtMoney } from "@/lib/techMeta";
@@ -44,10 +44,9 @@ export default function SensitivityPage() {
                   onChange={e => setSel(s => e.target.checked ? [...s, p.key] : s.filter(x => x !== p.key))} /> {p.label}</label>))}
             <label className="field">Swing ±%<input type="number" min={5} max={50} value={swing} onChange={e => setSwing(+e.target.value)} /></label>
           </div></fieldset>
-        <div role="img" aria-label="Tornado chart of NPV swing per parameter. Exact values are in the table.">
-          <ResponsiveContainer width="100%" height={300}><BarChart data={data} layout="vertical">
-            <CartesianGrid strokeDasharray="3 3" /><XAxis type="number" /><YAxis type="category" dataKey="parameter" width={150} /><Tooltip />
-            <Bar dataKey="Swing_kUSD" name="NPV swing (kUSD)" fill="#d97706" /></BarChart></ResponsiveContainer></div>
+        <Chart ariaLabel="Tornado chart of NPV swing per parameter in thousands of USD. Exact values are in the table below."
+          data={[{ y: data.map((d: any) => d.parameter), x: data.map((d: any) => d.Swing_kUSD), type: "bar", orientation: "h", name: "NPV swing (kUSD)", marker: { color: "#d97706" } }]}
+          layout={{ xaxis: { title: "NPV swing (kUSD)" }, yaxis: { autorange: "reversed" } }} height={300} />
       </div>
       {r && <ResultTable caption="Sensitivity results (NPV, USD)" head={["Parameter", "NPV at low", "NPV at high", "Swing"]}
         rows={r.tornado.map((t: any) => [t.parameter, fmtMoney(t.value_low), fmtMoney(t.value_high), fmtMoney(t.swing)])} />}

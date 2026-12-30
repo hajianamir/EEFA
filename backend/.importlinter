@@ -1,0 +1,39 @@
+[importlinter]
+root_package = app
+
+[importlinter:contract:core-is-foundation]
+name = Core layer must not depend on engine, repositories, outbox or web layer
+type = forbidden
+source_modules =
+    app.core
+forbidden_modules =
+    app.modules
+    app.repositories
+    app.outbox
+    app.main
+
+[importlinter:contract:modules-no-web-layer]
+name = Calculation modules must not depend on repositories, outbox or web layer
+type = forbidden
+source_modules =
+    app.modules
+forbidden_modules =
+    app.main
+    app.repositories
+    app.outbox
+
+[importlinter:contract:repositories-no-web]
+name = Repositories must not depend on the web composition root
+type = forbidden
+source_modules =
+    app.repositories
+forbidden_modules =
+    app.main
+
+[importlinter:contract:outbox-no-web]
+name = Outbox dispatcher must not depend on the web composition root
+type = forbidden
+source_modules =
+    app.outbox
+forbidden_modules =
+    app.main

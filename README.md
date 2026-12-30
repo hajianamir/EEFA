@@ -27,10 +27,12 @@ npm --prefix frontend install && npm --prefix frontend run dev   # http://localh
 
 ## Layout
 
-`backend/app/engine.py` (calculation engine, one function family per module) ·
-`backend/app/main.py` (FastAPI: API, repository, outbox/audit, reports, SSE) ·
-`frontend/app` (Next.js UI) · `docs/` (STANDARDS, RESEARCH_FOUNDATION, ARCHITECTURE,
-COMPLIANCE_REPORT, USER_MANUAL.pdf) · `start.bat`/`stop.bat`.
+`backend/app/engine.py` (calculation-engine facade over `backend/app/modules/`) ·
+`backend/app/main.py` (composition root: FastAPI routes, error envelope, SSE) ·
+`backend/app/core/` (config, typed SQLAlchemy models, security/JWT, logging) ·
+`backend/app/repositories.py` + `outbox.py` (transactional persistence) ·
+`frontend/app` (Next.js UI) · `docs/` (STANDARDS, CLAIMS_MATRIX, ARCHITECTURE,
+COMPLIANCE_REPORT, milestones) · `start.bat`/`stop.bat` · `scripts/check_compliance.py`.
 
 ## Standards
 

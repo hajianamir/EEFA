@@ -1,4 +1,4 @@
-import sys, math
+import sys
 sys.path.insert(0, "backend")
 import pytest
 from app import engine as e

@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Chart } from "@/components/Chart";
 import { postJSON } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { CARRIERS, TECHNOLOGIES, defaultsFor, fmtMoney, fmtPct, fmtX, fmt2 } from "@/lib/techMeta";
@@ -92,11 +92,15 @@ export default function FinancePage() {
 
       <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", marginTop: 12 }}>
         <div className="card"><h3 style={{ marginTop: 0 }}>CFADS (kUSD) by year</h3>
-          <div role="img" aria-label="Bar chart of cash flow available for debt service by year.">
-            <ResponsiveContainer width="100%" height={240}><BarChart data={chart}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="year" /><YAxis /><Tooltip /><Bar dataKey="CFADS_k" name="CFADS kUSD" fill="#0b6e4f" /></BarChart></ResponsiveContainer></div></div>
+          <Chart ariaLabel="Bar chart of cash flow available for debt service (CFADS) by year, in thousands of USD. Exact values are in the debt schedule table."
+            data={[{ x: chart.map((c: any) => c.year), y: chart.map((c: any) => c.CFADS_k), type: "bar", name: "CFADS kUSD", marker: { color: "#0b6e4f" } }]}
+            layout={{ xaxis: { title: "Year" }, yaxis: { title: "CFADS (kUSD)" } }} height={240} /></div>
         <div className="card"><h3 style={{ marginTop: 0 }}>DSCR profile</h3>
-          <div role="img" aria-label="Line chart of annual DSCR. Values below 1.20 are a bankability warning and are flagged in the table.">
-            <ResponsiveContainer width="100%" height={240}><LineChart data={chart}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="year" /><YAxis domain={[0, "auto"]} /><Tooltip /><Line type="monotone" dataKey="DSCR" stroke="#b42318" dot={false} /></LineChart></ResponsiveContainer></div></div>
+          <Chart ariaLabel="Line chart of annual DSCR with a dashed 1.20x bankability threshold. Values below 1.20 are flagged in the table."
+            data={[{ x: chart.map((c: any) => c.year), y: chart.map((c: any) => c.DSCR), type: "scatter", mode: "lines", name: "DSCR", line: { color: "#b42318" } }]}
+            layout={{ xaxis: { title: "Year" }, yaxis: { title: "DSCR (x)", rangemode: "tozero" },
+              shapes: [{ type: "line", x0: 0, x1: 1, xref: "paper", y0: 1.2, y1: 1.2, line: { dash: "dash", color: "#b42318", width: 1 } }],
+              annotations: [{ x: 1, xref: "paper", xanchor: "right", y: 1.2, yanchor: "bottom", text: "1.20x bankability", showarrow: false, font: { size: 11, color: "#b42318" } }] }} height={240} /></div>
       </div>
       <div className="tablewrap"><table><caption>Debt schedule &amp; coverage ({tech.label})</caption>
         <thead><tr><th scope="col">Year</th><th scope="col">CFADS (USD)</th><th scope="col">Debt service (USD)</th><th scope="col">Principal (USD)</th><th scope="col">Balance (USD)</th><th scope="col">DSCR</th></tr></thead>
