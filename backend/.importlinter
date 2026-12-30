@@ -37,3 +37,11 @@ source_modules =
     app.outbox
 forbidden_modules =
     app.main
+
+[importlinter:contract:routers-no-composition-root]
+name = Routers must not depend on the web composition root
+type = forbidden
+source_modules =
+    app.routers
+forbidden_modules =
+    app.main

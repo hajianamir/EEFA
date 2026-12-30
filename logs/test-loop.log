@@ -36,3 +36,4 @@ D9 unknown carrier -> HTTP 422. Coverage pkg aggregates: finance 91.6/77.2, valu
 carbon 96.4/81.8, risk 90.0/76.1, carriers 95.4/87.8 (levelized branches 60.2 -> Phase D).
 Gate: D33 check FAILS by design (open B-E blockers). See docs/milestones/phase-A.md.
 === PHASE A DONE (paused at milestone gate) ===
+2026-12-30 Phase B enforcement: 160 passed (153 prior + 7 new), gate 22/23 (only D33 open Phase C-E by design)

@@ -22,6 +22,7 @@ dependencies = [
   "openpyxl>=3.1",
   "python-docx>=1.1",
   "reportlab>=4.2",
+  "pyyaml>=6.0",
 ]
 
 [project.scripts]
@@ -36,6 +37,9 @@ dev = [
   "import-linter>=2",
   "bandit>=1.7",
   "pip-audit>=2.7",
+  "mypy>=1.11",
+  "jsonschema>=4.23",
+  "types-PyYAML>=6.0",
 ]
 # Documented extension points (see docs/STANDARDS.md justification):
 # pysam, pvlib, windpowerlib, PyPSA, pulp, statsmodels, prophet, pyxirr, web3

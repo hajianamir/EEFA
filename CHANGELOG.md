@@ -88,6 +88,24 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
   meet ≥85% lines / ≥75% branches. Suite 153 passed.
 - Evidence: docs/milestones/phase-A.md. Commit `f1326b0`.
 
+## Enforcement programme (post-1.7.0) — Phase B
+
+- **D21**: `main.py` split into a composition root + `backend/app/routers/`
+  package (system/calc/projects/reports/carriers/levelized/schemas/deps);
+  import-linter contract forbids routers depending on `app.main`.
+- **D20/D11/F5**: strict request models for all nine `/api/*` calculators
+  (`extra="forbid"`); `/api/lcoe` requires `technology` (no silent solar_pv
+  default) and rejects typo keys with 422.
+- **F3**: `/api/monte-carlo` forwards `correlations` and echoes
+  `correlations_used` (was silently dropped).
+- **F4**: removed vestigial `x_actor`/`x_user_role` header params; actor is
+  derived from JWT claims only (no functional spoof existed — corrected
+  finding, repositories._actor() already re-derived from JWT).
+- **Wired-or-removed**: `scripts/check_wired.py` import-graph reachability
+  gate added to the compliance gate (22/23; only D33 open by design).
+- **F2**: declared pyyaml/mypy/jsonschema/types-PyYAML; lockfile regenerated.
+- Evidence: docs/milestones/phase-B.md. Suite 160 passed.
+
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 
 - Static a11y audit vs claims matrix: skip link, focus rings, describedby,

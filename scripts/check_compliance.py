@@ -289,7 +289,7 @@ def main() -> int:
         gate("D32 mypy --strict (core + calculation modules)",
              [PY, "-m", "mypy", "--strict", "app/core", "app/repositories.py", "app/outbox.py", "app/cli.py",
               "app/engine.py", "app/modules/finance", "app/modules/valuation", "app/modules/risk",
-              "app/modules/carbon", "app/modules/savings"], cwd=BACKEND)
+              "app/modules/carbon", "app/modules/savings", "app/routers/schemas.py", "app/routers/deps.py"], cwd=BACKEND)
         # -x */tests/*: per-package enforcement tests live inside app/ now; asserts
         # there are the point of tests (B101), not production-code findings.
         gate("D32 bandit (0 findings)", [PY, "-m", "bandit", "-r", "app", "-q", "-x", "*/tests/*"], cwd=BACKEND)
@@ -297,6 +297,7 @@ def main() -> int:
         lint_bin = Path(PY).parent / "lint-imports"
         gate("D32 import-linter contracts KEPT", [str(lint_bin)], cwd=BACKEND,
              expect_stdout_contains="0 broken")
+        gate("D-wired check_wired.py (no dead modules)", [PY, "scripts/check_wired.py"])
     else:
         print("[SKIP] D32 quality gates (--skip-gates given)")
 

@@ -294,7 +294,7 @@ def test_api_save_and_chain_and_finance(client):
     assert cf_with["indicators"]["npv_usd"] > cf_without["indicators"]["npv_usd"]
 
 def test_report_levelized_section(client, tmp_path):
-    from app.main import generate_report
+    from app.routers.reports import generate_report
     project = {"name": "LV Test", "inputs": {"technology": "solar_pv", "capacity_kw": 1000,
         "levelized_items": [{"metric_id": "lcoh_heat", "values": {"technology": "gas_boiler_condensing",
             "temperature_grade": "low_le150", "heat_source_type": "priced_fuel", "capacity_th_kw": 1000,
