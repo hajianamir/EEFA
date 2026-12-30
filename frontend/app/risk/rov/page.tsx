@@ -39,7 +39,7 @@ export default function RovPage() {
     try { setR(await postJSON("/api/rov", { tree: tree(), discount_rate: rate, static_npv: staticNpv })); }
     catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { try { postJSON("/api/rov", { tree: tree(), discount_rate: rate, static_npv: staticNpv }).then(setR).catch((e: any) => setErr(String(e.message || e))); } catch {} }, [preset, good, bad, pGood, expandPayoff, waitPayoff, staticNpv, rate]); // eslint-disable-line
+  useEffect(() => { try { postJSON("/api/rov", { tree: tree(), discount_rate: rate, static_npv: staticNpv }).then(setR).catch((e: any) => setErr(String(e.message || e))); } catch {} }, [preset, good, bad, pGood, expandPayoff, waitPayoff, staticNpv, rate]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional trigger deps; effect reads latest state via closure
   return (
     <ModuleShell title="Real Options Valuation (ENPV)" moduleCode="5.7" helpSlug="rov"
       purpose={`Managerial flexibility for ${tech.label} valued by backward induction on a decision tree. Choose a preset option (defer / expand / abandon), edit the payoffs, and compare the Expanded NPV against the static NPV.`}

@@ -13,13 +13,13 @@ export default function EnvPage() {
   const [waterPrice, setWaterPrice] = useState(0.5); const [embodied, setEmbodied] = useState(1.2);
   const [params, setParams] = useState<Record<string, number>>({});
   const [r, setR] = useState<any>(null); const [err, setErr] = useState("");
-  useEffect(() => { setParams(Object.fromEntries(tech.fields.map(f => [f.key, f.def]))); setCapKw(d.capacity_kw); }, [technology, carrier]); // eslint-disable-line
+  useEffect(() => { setParams(Object.fromEntries(tech.fields.map(f => [f.key, f.def]))); setCapKw(d.capacity_kw); }, [technology, carrier]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional selection-trigger deps; effect reads latest state via closure; selection-change state reset is intentional (bounded trigger deps, no self-dependency)
   async function run() {
     setErr("");
     try { setR(await postJSON("/api/environmental", { technology, capacity_kw: capKw, social_cost_t: socialCost, water_price_m3: waterPrice, embodied_mwh_per_kw: embodied, discount_rate: 0.07 })); }
     catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [technology, capKw, socialCost, waterPrice, embodied]); // eslint-disable-line
+  useEffect(() => { run(); }, [technology, capKw, socialCost, waterPrice, embodied]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   return (
     <ModuleShell title="Environmental & Social LCOE" moduleCode="5.9" helpSlug="environmental"
       purpose={`Lifecycle assessment for ${tech.label}: GWP, water footprint, energy payback time and Social LCOE (financial LCOE + monetised externalities). Use the Water carrier in Savings to cross-check consumptive water use.`}

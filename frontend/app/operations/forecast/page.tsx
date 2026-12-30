@@ -19,7 +19,7 @@ export default function ForecastPage() {
     try { setR(await postJSON("/api/forecast", { series, periods, age_years: age })); }
     catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [seriesText, periods, age]); // eslint-disable-line
+  useEffect(() => { run(); }, [seriesText, periods, age]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   const data = (r?.forecast || []).map((v: number, i: number) => ({ period: `+${i + 1}`, Forecast: Math.round(v), Lower80: Math.round(r.lower_80[i]), Upper80: Math.round(r.upper_80[i]) }));
   const pm = r?.predictive_maintenance;
   return (

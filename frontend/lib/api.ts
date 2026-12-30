@@ -26,6 +26,7 @@ function authHeaders(): Record<string, string> {
 function handleUnauthorized() {
   useStore.getState().clearAuth();
   if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 401 handler lives outside React; full navigation resets in-memory state on auth expiry
     window.location.assign("/login");
   }
 }

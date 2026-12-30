@@ -64,7 +64,7 @@ export default function SavingsPage() {
     return s;
   }, [schemas]);
 
-  useEffect(() => { selected.forEach(id => { loadSchema(id).catch(() => {}); }); }, [selected]); // eslint-disable-line
+  useEffect(() => { selected.forEach(id => { loadSchema(id).catch(() => {}); }); }, [selected]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional trigger deps; effect reads latest state via closure
 
   const items = useMemo(() => selected.filter(id => values[id]).map(id => ({ carrier_id: id, values: values[id] })), [selected, values]);
 
@@ -82,7 +82,7 @@ export default function SavingsPage() {
       setPreview(next); setPreviewErr(errs); setBusy("");
     }, 600);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [items]); // eslint-disable-line
+  }, [items]);
 
   function toggle(id: string) {
     setSelected(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);

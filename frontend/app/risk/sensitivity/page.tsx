@@ -27,7 +27,7 @@ export default function SensitivityPage() {
       setR(await postJSON("/api/sensitivity", { inputs, params }));
     } catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [sel, swing, technology]); // eslint-disable-line
+  useEffect(() => { run(); }, [sel, swing, technology]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   const data = (r?.tornado || []).map((t: any) => ({ parameter: t.parameter.replace(/_/g, " "), Swing_kUSD: Math.round(t.swing / 1000) }));
   return (
     <ModuleShell title="Sensitivity Analysis (Tornado)" moduleCode="5.6" helpSlug="risk"

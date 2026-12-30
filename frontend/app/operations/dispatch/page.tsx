@@ -18,7 +18,7 @@ export default function DispatchPage() {
     try { setR(await postJSON("/api/dispatch", { technology, capacity_mw: capMw, demand_mw: demand, storage_mwh: storageMwh, storage_power_mw: storageMw, round_trip_efficiency: rte, dsm_shiftable_pct: dsm })); }
     catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [technology, capMw, demand, storageMwh, storageMw, rte, dsm]); // eslint-disable-line
+  useEffect(() => { run(); }, [technology, capMw, demand, storageMwh, storageMw, rte, dsm]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   const sample = (r?.sample_48h || []).map((h: any) => ({ hour: h.hour, Generation: +Number(h.generation_mw).toFixed(1), Demand: +Number(h.demand_mw).toFixed(1), Storage: +Number(h.storage_mwh).toFixed(0) }));
   return (
     <ModuleShell title="Hourly Dispatch, Curtailment & DSM" moduleCode="5.12" helpSlug="operations"

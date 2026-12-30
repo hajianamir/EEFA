@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { postJSON } from "@/lib/api";
 import { useStore } from "@/lib/store";
-import { TECHNOLOGIES, fmtMoney, fmt2 } from "@/lib/techMeta";
+import { TECHNOLOGIES, fmtMoney } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField } from "@/components/ui";
 
 const METHODOLOGIES = [
@@ -44,7 +44,7 @@ export default function CarbonPage() {
     try { setR(await postJSON("/api/carbon", payload)); }
     catch (e: any) { setR(null); setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [payload]); // eslint-disable-line
+  useEffect(() => { run(); }, [payload]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   async function settle() {
     if (!r) return; setErr("");
     try { setCbdc(await postJSON("/api/cbdc-settlement", { credits_t: r.net_credits_tco2e, price_usd_t: price, buyer_cbdc_balance: cbdcBalance })); }

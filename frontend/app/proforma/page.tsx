@@ -15,7 +15,7 @@ export default function ProformaPage() {
   useEffect(() => {
     postJSON("/api/proforma", { technology, capacity_kw: d.capacity_kw, electricity_price_usd_mwh: 80, discount_rate: 0.07, debt_fraction: 0.6, debt_rate: 0.05, debt_tenor_years: 15, tax_rate: 0.25 })
       .then(setR).catch((e: any) => setErr(String(e.message || e)));
-  }, [technology, carrier]); // eslint-disable-line
+  }, [technology, carrier]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional selection-trigger deps; reads latest state via closure
 
   const cols: Record<Stmt, { head: string[]; rows: (y: any) => (string | number)[]; caption: string }> = {
     income: { caption: `Projected income statement — ${tech.label} (USD)`, head: ["Year", "Revenue", "Cash opex", "Depreciation", "EBIT", "Interest", "Tax", "Net income"],

@@ -29,6 +29,7 @@ const outboxColumns: ColumnDef<OutboxRow>[] = [
 ];
 
 function DataTable<T>({ caption, columns, data, emptyText }: { caption: string; columns: ColumnDef<T>[]; data: T[]; emptyText: string }) {
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack useReactTable instance is not memoizable; React Compiler is not enabled
   const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel() });
   return (
     <div className="tablewrap">

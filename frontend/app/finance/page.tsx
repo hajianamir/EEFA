@@ -6,21 +6,33 @@ import { useStore } from "@/lib/store";
 import { CARRIERS, TECHNOLOGIES, defaultsFor, fmtMoney, fmtPct, fmtX, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField, TechParamFields } from "@/components/ui";
 
+function financeDefaults(d: { capacity_kw: number; price_value: number; capex_usd_kw: number; capacity_factor: number }) {
+  return { capacity_kw: d.capacity_kw, price: d.price_value, capex_kw: d.capex_usd_kw, cf: d.capacity_factor, discount: 0.07, tax: 0.25,
+    debt_frac: 0.6, debt_rate: 0.05, tenor: 15, dep_method: "linear", dep_rate: 0.1, itc: 0, ptc: 0, sculpted: false, target_dscr: 1.3,
+    rev_esc: 0.02, cost_esc: 0.02, wc_pct: 0.05, carbon_price: 25, carbon_t: 0, salvage: 0 };
+}
+
 export default function FinancePage() {
   const { technology, carrier } = useStore();
   const tech = TECHNOLOGIES[technology];
   const d = useMemo(() => defaultsFor(technology, carrier), [technology, carrier]);
-  const [f, setF] = useState<any>({});
-  const [params, setParams] = useState<Record<string, number>>({});
+  const [f, setF] = useState<any>(() => financeDefaults(d));
+  const [params, setParams] = useState<Record<string, number>>(() => Object.fromEntries(tech.fields.map(x => [x.key, x.def])));
   const [r, setR] = useState<any>(null); const [err, setErr] = useState("");
 
-  useEffect(() => {
-    setF({ capacity_kw: d.capacity_kw, price: d.price_value, capex_kw: d.capex_usd_kw, cf: d.capacity_factor, discount: 0.07, tax: 0.25,
-      debt_frac: 0.6, debt_rate: 0.05, tenor: 15, dep_method: "linear", dep_rate: 0.1, itc: 0, ptc: 0, sculpted: false, target_dscr: 1.3,
-      rev_esc: 0.02, cost_esc: 0.02, wc_pct: 0.05, carbon_price: 25, carbon_t: 0, salvage: 0 });
+  // Reset form state when technology/carrier selection changes (render-phase
+  // adjustment per React docs; avoids set-state-in-effect cascades).
+  const [prevTechnology, setPrevTechnology] = useState(technology);
+  if (technology !== prevTechnology) {
+    setPrevTechnology(technology);
+    setF(financeDefaults(d));
     setParams(Object.fromEntries(tech.fields.map(x => [x.key, x.def])));
-  }, [technology]); // eslint-disable-line
-  useEffect(() => { setF((s: any) => ({ ...s, price: CARRIERS[carrier].defaultPrice })); }, [carrier]);
+  }
+  const [prevCarrier, setPrevCarrier] = useState(carrier);
+  if (carrier !== prevCarrier) {
+    setPrevCarrier(carrier);
+    setF((s: any) => ({ ...s, price: CARRIERS[carrier].defaultPrice }));
+  }
 
   const inputs = useMemo(() => {
     const inp: any = { technology, capacity_kw: f.capacity_kw, capacity_factor: f.cf, capex_usd_kw: f.capex_kw,
@@ -33,10 +45,10 @@ export default function FinancePage() {
     tech.fields.forEach(x => { if (x.mapped) inp[x.mapped] = params[x.key]; });
     if (params["fuel_usd_mwh"] != null) inp.fuel_usd_mwh = params["fuel_usd_mwh"];
     return inp;
-  }, [f, technology, carrier, params]); // eslint-disable-line
+  }, [f, technology, carrier, params]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional deps; tech derives from technology (already listed)
 
   async function run() { setErr(""); try { setR(await postJSON("/api/cashflow", inputs)); } catch (e: any) { setErr(String(e.message || e)); } }
-  useEffect(() => { if (f.capacity_kw) run(); }, [inputs]); // eslint-disable-line
+  useEffect(() => { if (f.capacity_kw) run(); }, [inputs]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
 
   const ind = r?.indicators || {};
   const chart = (r?.years || []).slice(0, 30).map((y: any) => ({ year: y.year, DSCR: y.dscr, CFADS_k: Math.round(y.cfads / 1000) }));

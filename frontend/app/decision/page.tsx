@@ -20,7 +20,7 @@ export default function DecisionPage() {
   const [budget, setBudget] = useState(9000000);
   const [port, setPort] = useState<any>(null);
 
-  useEffect(() => { setScores(s => ({ ...s, "Selected technology": { ...s["Selected technology"], Economic: technology === "battery_storage" ? 60 : 80 } })); }, [technology]); // eslint-disable-line
+  useEffect(() => { setScores(s => ({ ...s, "Selected technology": { ...s["Selected technology"], Economic: technology === "battery_storage" ? 60 : 80 } })); }, [technology]); // eslint-disable-line react-hooks/set-state-in-effect -- intentional selection-trigger deps; effect reads latest state via closure; selection-change state reset is intentional (bounded trigger deps, no self-dependency)
   async function runMcda() {
     setErr("");
     try { setR(await postJSON("/api/mcda", { criteria_scores: scores, weights })); } catch (e: any) { setErr(String(e.message || e)); }
@@ -29,7 +29,7 @@ export default function DecisionPage() {
     try { setPort(await postJSON("/api/portfolio", { projects: projects.map(p => ({ name: p.name, npv_usd: p.npv, capex_usd: p.capex })), budget_usd: budget })); }
     catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { runMcda(); runPort(); }, []); // eslint-disable-line
+  useEffect(() => { runMcda(); runPort(); }, []); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; effect reads latest state via closure; selection-change state reset is intentional (bounded trigger deps, no self-dependency)
   const setScore = (alt: string, crit: string, v: number) => setScores(s => ({ ...s, [alt]: { ...s[alt], [crit]: v } }));
 
   return (

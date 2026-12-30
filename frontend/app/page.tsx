@@ -24,16 +24,25 @@ export default function Dashboard() {
   const { technology, carrier } = useStore();
   const tech = TECHNOLOGIES[technology];
   const dflt = useMemo(() => defaultsFor(technology, carrier), [technology, carrier]);
-  const [params, setParams] = useState<Record<string, number>>({});
-  const [capKw, setCapKw] = useState(10000);
-  const [price, setPrice] = useState(80);
+  const [params, setParams] = useState<Record<string, number>>(() => Object.fromEntries(tech.fields.map(f => [f.key, f.def])));
+  const [capKw, setCapKw] = useState(dflt.capacity_kw);
+  const [price, setPrice] = useState(dflt.price_value);
   const [result, setResult] = useState<any>(null);
   const [lcoeVal, setLcoeVal] = useState<any>(null);
   const [err, setErr] = useState("");
   const c = CARRIERS[carrier];
 
-  useEffect(() => { setParams(Object.fromEntries(tech.fields.map(f => [f.key, f.def]))); setCapKw(dflt.capacity_kw); setPrice(dflt.price_value); }, [technology]); // eslint-disable-line
-  useEffect(() => { setPrice(CARRIERS[carrier].defaultPrice); }, [carrier]);
+  // Reset form state when the selected technology changes (render-phase
+  // adjustment per React docs; avoids set-state-in-effect and the stale
+  // first-fetch closure the previous effect version had).
+  const [prevTechnology, setPrevTechnology] = useState(technology);
+  if (technology !== prevTechnology) {
+    setPrevTechnology(technology);
+    setParams(Object.fromEntries(tech.fields.map(f => [f.key, f.def])));
+    setCapKw(dflt.capacity_kw);
+    setPrice(dflt.price_value);
+  }
+  useEffect(() => { setPrice(CARRIERS[carrier].defaultPrice); }, [carrier]); // eslint-disable-line react-hooks/set-state-in-effect -- selection-change price reset is intentional (bounded carrier dep)
 
   async function run() {
     setErr("");
@@ -48,7 +57,7 @@ export default function Dashboard() {
       setResult(cf); setLcoeVal(lc.lcoe_usd_mwh);
     } catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [technology, carrier]); // eslint-disable-line
+  useEffect(() => { run(); }, [technology, carrier]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   const health = useQuery({ queryKey: ["health"], queryFn: () => getJSON("/api/v1/health") });
 
   const ind = result?.indicators || {};

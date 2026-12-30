@@ -16,7 +16,7 @@ export default function DataPage() {
     setErr("");
     try { setR(await postJSON("/api/gis", { name, lat, lon, resource })); } catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [lat, lon, technology]); // eslint-disable-line
+  useEffect(() => { run(); }, [lat, lon, technology]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   const d = 0.08;
   const bbox = `${lon - d},${lat - d * 0.7},${lon + d},${lat + d * 0.7}`;
   return (

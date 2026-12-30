@@ -13,8 +13,8 @@ export default function ClimatePage() {
   const [ssp, setSsp] = useState("SSP2-4.5");
   const [gen, setGen] = useState(15000); const [opex, setOpex] = useState(250000);
   const [adaptCost, setAdaptCost] = useState(500000); const [adaptRed, setAdaptRed] = useState(50);
-  const [r, setR] = useState<any>(null); const [sens, setSens] = useState<any>(null); const [err, setErr] = useState("");
-  useEffect(() => { setGen(Math.round(d.capacity_kw * d.capacity_factor * 8.76)); setOpex(Math.round(d.capacity_kw * d.fixed_om_usd_kw_yr)); }, [technology, carrier]); // eslint-disable-line
+  const [r, setR] = useState<any>(null); const [, setSens] = useState<any>(null); const [err, setErr] = useState("");
+  useEffect(() => { setGen(Math.round(d.capacity_kw * d.capacity_factor * 8.76)); setOpex(Math.round(d.capacity_kw * d.fixed_om_usd_kw_yr)); }, [technology, carrier]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional selection-trigger deps; effect reads latest state via closure; selection-change state reset is intentional (bounded trigger deps, no self-dependency)
   async function run() {
     setErr("");
     try {
@@ -22,7 +22,7 @@ export default function ClimatePage() {
       setSens(await postJSON("/api/portfolio", { projects: [], budget_usd: 1 }).catch(() => null));
     } catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [ssp, gen, opex, adaptCost, adaptRed]); // eslint-disable-line
+  useEffect(() => { run(); }, [ssp, gen, opex, adaptCost, adaptRed]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   const [esc, setEsc] = useState(15); const [delay, setDelay] = useState(6); const [revLoss, setRevLoss] = useState(120000); const [ld, setLd] = useState(20000);
   const scRisk = delay * Math.max(0, revLoss - ld);
   return (

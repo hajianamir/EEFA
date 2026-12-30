@@ -18,7 +18,7 @@ export default function FirmPage() {
       setLr(await postJSON("/api/lcos", { capex_kwh: lcosIn.capex_kwh, fom_kwh_yr: lcosIn.fom, cycles_per_year: lcosIn.cycles, depth_of_discharge: lcosIn.dod, round_trip_efficiency: lcosIn.rte, charging_price_mwh: lcosIn.charge_price, life: lcosIn.life }));
     } catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [technology, firm, lcosIn]); // eslint-disable-line
+  useEffect(() => { run(); }, [technology, firm, lcosIn]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   const sf = (k: string) => (v: number) => setFirm(s => ({ ...s, [k]: v }));
   const sl = (k: string) => (v: number) => setLcosIn(s => ({ ...s, [k]: v }));
   return (

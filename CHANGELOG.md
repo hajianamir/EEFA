@@ -106,6 +106,25 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - **F2**: declared pyyaml/mypy/jsonschema/types-PyYAML; lockfile regenerated.
 - Evidence: docs/milestones/phase-B.md. Suite 160 passed. Commit `e054ff4`.
 
+## Enforcement programme (post-1.7.0) — Phase C
+
+- **D23/F8**: ESLint 9 flat config (next/core-web-vitals + typescript) +
+  Prettier installed; all 30 inert blanket `eslint-disable-line` comments
+  replaced with precise reasoned directives (2 unused removed); `lint`,
+  `format`, `test:unit`, `test` scripts added; lint + unit gates in the
+  compliance gate.
+- **D25**: NumField never propagates NaN (empty/invalid → 0 + aria-invalid
+  until valid; blur resyncs).
+- **D24**: NumField `error` prop → role="alert" message, aria-invalid,
+  aria-describedby association for hint + error.
+- **D26 nit**: ResultTable empty-state "No data" row.
+- **D28**: Clerk/Auth.js formal deviation recorded (STANDARDS.md +
+  CLAIMS_MATRIX row 14) — self-issued JWT+PBKDF2+RBAC instead; offline-first
+  rationale documented.
+- Render-phase state-reset fixes (dashboard/finance); F9/F10 tracked in
+  docs/DEFECTS.md. Evidence: docs/milestones/phase-C.md. Suite: 7 unit tests
+  passed (pre-fix 4 failed/3 passed); lint 0 errors; gate 24/25 (D33 by design).
+
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 
 - Static a11y audit vs claims matrix: skip link, focus rings, describedby,

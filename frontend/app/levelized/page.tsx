@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ModuleShell, KpiCard, ErrorNotice, OkNotice } from "@/components/ui";
 import { useStore } from "@/lib/store";
@@ -60,8 +60,8 @@ export default function LevelizedPage() {
     return s;
   }, [schemas]);
 
-  useEffect(() => { loadSchema(active).catch(() => {}); }, [active]); // eslint-disable-line
-  useEffect(() => { compare.forEach(id => { loadSchema(id).catch(() => {}); }); }, [compare]); // eslint-disable-line
+  useEffect(() => { loadSchema(active).catch(() => {}); }, [active]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; effect reads latest state via closure; selection-change state reset is intentional (bounded trigger deps, no self-dependency)
+  useEffect(() => { compare.forEach(id => { loadSchema(id).catch(() => {}); }); }, [compare]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional trigger deps; effect reads latest state via closure
 
   const doPreview = useCallback(async (id: string) => {
     const vals = values[id]; const sch = schemas[id];
@@ -77,10 +77,10 @@ export default function LevelizedPage() {
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => { setBusy("Live preview…"); doPreview(active).finally(() => setBusy("")); }, 600);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [active, values[active]]); // eslint-disable-line
+  }, [active, values[active]]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional trigger deps; debounced preview reads latest state via closure
 
   // Refresh compare previews when toggled on
-  useEffect(() => { compare.forEach(id => { if (schemas[id] && values[id]) doPreview(id); }); }, [compare]); // eslint-disable-line
+  useEffect(() => { compare.forEach(id => { if (schemas[id] && values[id]) doPreview(id); }); }, [compare]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional trigger deps; effect reads latest state via closure
 
   function setVal(id: string, key: string, v: any) {
     setValues(prev => ({ ...prev, [id]: { ...(prev[id] || {}), [key]: v } }));

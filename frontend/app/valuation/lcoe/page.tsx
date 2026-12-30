@@ -55,13 +55,14 @@ export default function LcoePage() {
     mode: "onChange",
     defaultValues: { capex_kw: tech.capex_kw, cf: tech.cf, discount: 0.07, carbonPrice: 50 },
   });
+  // eslint-disable-next-line react-hooks/incompatible-library -- RHF watch() is the subscription API; React Compiler is not enabled
   const watched = form.watch();
   const { capex_kw: capex, cf, discount, carbonPrice } = watched;
 
   useEffect(() => {
     setParams(Object.fromEntries(tech.fields.map(f => [f.key, f.def])));
     form.reset({ capex_kw: tech.capex_kw, cf: tech.cf, discount: 0.07, carbonPrice: 50 });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional reset trigger on technology change; form.reset reads latest tech via closure
   }, [technology]);
 
   const payload = useMemo(() => {
@@ -69,7 +70,7 @@ export default function LcoePage() {
     tech.fields.forEach(f => { if (f.mapped) p[f.mapped] = params[f.key]; if (f.key === "degradation") p.degradation = params[f.key]; });
     if (params["fuel_usd_mwh"] != null) p.fuel_mwh = params["fuel_usd_mwh"];
     return p;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- intentional deps; payload reads params/tech fields via closure
   }, [technology, discount, carbonPrice, capex, cf, params]);
 
   async function run() {
@@ -88,7 +89,7 @@ export default function LcoePage() {
       setAll(rows.sort((a, b) => a.lcoe - b.lcoe));
     } catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [payload]); // eslint-disable-line
+  useEffect(() => { run(); }, [payload]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional trigger deps; run() reads latest state via closure (re-created each render)
 
   const errs = form.formState.errors;
   return (

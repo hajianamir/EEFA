@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { CircleHelp } from "lucide-react";
 import type { ParamField } from "@/lib/techMeta";
 import { Input } from "@/components/ui/input";
@@ -40,27 +40,45 @@ export function KpiCard({ label, value, sub, tone }: { label: string; value: str
 }
 
 /** Labelled numeric input (shadcn Input + Radix Label) with hint wired via
-    aria-describedby and a stable htmlFor association (WCAG 1.3.1, 3.3.2, 4.1.2). */
-export function NumField({ label, unit, hint, value, onChange, min, max, step }: {
-  label: string; unit?: string; hint?: string; value: number;
+    aria-describedby and a stable htmlFor association (WCAG 1.3.1, 3.3.2, 4.1.2).
+    D24: optional `error` renders a role="alert" message, sets aria-invalid and
+    joins aria-describedby. D25: while editing, the raw text is kept locally so
+    clearing/invalid entry propagates 0 (never NaN) with aria-invalid until a
+    valid number is entered; blur resyncs to the controlled value. */
+export function NumField({ label, unit, hint, error, value, onChange, min, max, step }: {
+  label: string; unit?: string; hint?: string; error?: string; value: number;
   onChange: (v: number) => void; min?: number; max?: number; step?: number;
 }) {
   const id = useId();
   const hintId = hint ? `${id}-hint` : undefined;
+  const showError = error !== undefined && error !== "";
+  const errorId = showError ? `${id}-error` : undefined;
+  const [raw, setRaw] = useState<string | null>(null);
+  const [invalid, setInvalid] = useState(false);
+  const describedBy = [hintId, errorId].filter(Boolean).join(" ") || undefined;
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{unit ? `${label} (${unit})` : label}</Label>
       <Input
         id={id}
         type="number"
-        value={Number.isFinite(value) ? value : 0}
+        value={raw ?? (Number.isFinite(value) ? String(value) : "0")}
         min={min}
         max={max}
         step={step ?? "any"}
-        aria-describedby={hintId}
-        onChange={e => onChange(parseFloat(e.target.value))}
+        aria-invalid={showError || invalid ? true : undefined}
+        aria-describedby={describedBy}
+        onChange={e => {
+          const t = e.target.value;
+          setRaw(t);
+          const parsed = t.trim() === "" ? NaN : Number(t);
+          if (Number.isFinite(parsed)) { setInvalid(false); onChange(parsed); }
+          else { setInvalid(true); onChange(0); }
+        }}
+        onBlur={() => { setRaw(null); setInvalid(false); }}
       />
       {hint && <span id={hintId} className="hint">{hint}</span>}
+      {showError && <span id={errorId} role="alert" className="hint" style={{ color: "var(--destructive)" }}>{error}</span>}
     </div>
   );
 }
@@ -88,7 +106,9 @@ export function ResultTable({ caption, head, rows }: { caption: string; head: st
     <div className="tablewrap" style={{ marginTop: 12 }}>
       <table><caption>{caption}</caption>
         <thead><tr>{head.map(h => <th key={h} scope="col">{h}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => (
+        <tbody>{rows.length === 0
+          ? <tr><td colSpan={Math.max(head.length, 1)}>No data</td></tr>
+          : rows.map((r, i) => (
           <tr key={i}>{r.map((c, j) => j === 0 ? <th key={j} scope="row">{c}</th> : <td key={j} className="num">{c}</td>)}</tr>))}
         </tbody></table>
     </div>

@@ -10,7 +10,7 @@ export default function ValcoePage() {
   const tech = TECHNOLOGIES[technology];
   const [f, setF] = useState({ energy_x: 55, energy_sys: 70, cap_sys_credit: 0.5, cap_price: 50, flex_sys: 0.6, renewable_share: 0.3, discount: 0.07 });
   const [r, setR] = useState<any>(null); const [err, setErr] = useState("");
-  useEffect(() => { setF(s => ({ ...s })); }, [technology]); // eslint-disable-line
+  useEffect(() => { setF(s => ({ ...s })); }, [technology]); // eslint-disable-line react-hooks/set-state-in-effect -- intentional selection-trigger deps; effect reads latest state via closure; selection-change state reset is intentional (bounded trigger deps, no self-dependency)
   async function run() {
     setErr("");
     try {
@@ -18,7 +18,7 @@ export default function ValcoePage() {
         capacity_credit_system: f.cap_sys_credit, capacity_price_kw_yr: f.cap_price, flexibility_system: f.flex_sys, renewable_share: f.renewable_share }));
     } catch (e: any) { setErr(String(e.message || e)); }
   }
-  useEffect(() => { run(); }, [f, technology]); // eslint-disable-line
+  useEffect(() => { run(); }, [f, technology]); // eslint-disable-line react-hooks/exhaustive-deps, react-hooks/set-state-in-effect -- intentional trigger deps; run() reads latest state via closure (re-created each render); synchronous err/busy reset before fetch is intentional (bounded trigger deps)
   const set = (k: string) => (v: number) => setF(s => ({ ...s, [k]: v }));
   return (
     <ModuleShell title="VALCOE — Value-Adjusted LCOE" moduleCode="5.1" helpSlug="valcoe"

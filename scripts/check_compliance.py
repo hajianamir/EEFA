@@ -142,7 +142,8 @@ def check_blockers() -> None:
 
 def check_milestones() -> None:
     names = ["phase-a-financial-core", "phase-b-backend-hardening",
-             "phase-c-frontend-rebuild", "phase-d-standards-compliance"]
+             "phase-c-frontend-rebuild", "phase-d-standards-compliance",
+             "phase-A", "phase-B", "phase-C"]
     missing = [n for n in names if not (REPO / "docs" / "milestones" / f"{n}.md").exists()]
     record("Milestone docs present (A-D)", not missing, f"missing: {missing}" if missing else "A, B, C, D present")
 
@@ -162,7 +163,8 @@ def check_frontend_stack() -> None:
     deps = {**pkg.get("dependencies", {}), **pkg.get("devDependencies", {})}
     required = ["tailwindcss", "@tailwindcss/postcss", "@radix-ui/react-select", "@radix-ui/react-switch",
                 "@radix-ui/react-tabs", "@radix-ui/react-label", "@radix-ui/react-slot",
-                "@tanstack/react-query", "@tanstack/react-table", "react-hook-form",
+                "@tanstack/react-query", "@tanstack/react-table", "react-hook-form", "eslint",
+                "eslint-config-next", "prettier", "vitest",
                 "@hookform/resolvers", "zod", "plotly.js-dist-min", "react-plotly.js", "lucide-react"]
     missing = [d for d in required if d not in deps]
     record("D23 mandated frontend stack installed", not missing, f"missing: {missing}" if missing else "")
@@ -302,6 +304,8 @@ def main() -> int:
         print("[SKIP] D32 quality gates (--skip-gates given)")
 
     gate("D32 npm typecheck (tsc --noEmit)", ["npm", "run", "typecheck"], cwd=FRONTEND, timeout=600)
+    gate("Phase C npm lint (eslint, 0 errors)", ["npm", "run", "lint"], cwd=FRONTEND, timeout=900)
+    gate("Phase C npm unit tests (vitest)", ["npm", "run", "test:unit"], cwd=FRONTEND, timeout=900)
     r = run(["npm", "audit", "--json"], cwd=FRONTEND, timeout=600)
     try:
         total = json.loads(r.stdout)["metadata"]["vulnerabilities"]["total"]

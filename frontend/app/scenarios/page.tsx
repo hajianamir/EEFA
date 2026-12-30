@@ -31,6 +31,7 @@ const compareColumns: ColumnDef<CompareRow>[] = [
 ];
 
 function DataTable<T>({ caption, columns, data }: { caption: string; columns: ColumnDef<T>[]; data: T[] }) {
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack useReactTable instance is not memoizable; React Compiler is not enabled
   const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel() });
   return (
     <div className="tablewrap">
