@@ -24,9 +24,12 @@ supply_chain_risk` · 5.15 `nasa_power_url/pvgis_url` · 5.16 `gis_geojson` · 5
 5.10/5.11: `portfolio_optimize`, `mcda`; PyPSA/PuLP are registry extension points with
 shipped fallbacks (see STANDARDS.md justification).
 
-Frontend: design tokens in `globals.css` (light/dark, WCAG-checked pairs), Recharts with
-data-table alternatives, accessible tables (`scope`, caption), labelled forms with hints,
-SSE progress for Monte Carlo. Heavy views are single-page; code-split via Next build.
+Frontend: design tokens in `globals.css` (light/dark, WCAG-checked pairs), Plotly charts
+with `role="img"` + `aria-label` text alternatives (Recharts removed Phase C), TanStack
+Query/Table data grids, accessible tables (`scope`, caption), labelled forms with
+`aria-describedby` hints, skip link, focus-visible rings, SSE progress for Monte Carlo.
+Auth is a JWT stored client-side and sent as a Bearer token (login at `/login`); heavy
+views are single-page; code-split via Next build.
 
 Windows delivery: `start.bat`/`stop.bat` (§4.4) — prerequisite detection/install
 (Python 3.12+ via winget/py launcher, Node LTS), venv + pinned installs, build, launch,

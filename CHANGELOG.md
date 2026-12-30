@@ -75,6 +75,22 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - Single version truth: `backend/pyproject.toml` 1.4.0 feeds FastAPI/health/CLI; frontend package.json mirrors.
 - Tests: +16 Phase-B (auth, envelope, dispatcher, dead-letter, redaction, Alembic smoke, CLI version); legacy API tests migrated to real JWT logins. Suite 129 passed; ruff clean; import-linter 4/4 KEPT; coverage 84%. Milestone: `docs/milestones/phase-b-backend-hardening.md`.
 
+## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
+
+- Static a11y audit vs claims matrix: skip link, focus rings, describedby,
+  chart text alternatives, aria-current all verified in code; nav targets
+  raised 38px -> 40px; switch documented against WCAG 2.5.8.
+- start.bat hardened after static audit: defined the missing :refreshpath
+  subroutine; regenerated backend/requirements.lock (was a stale pre-Phase-B
+  freeze missing sqlalchemy/alembic/psycopg/PyJWT/typer — clean-host install
+  would have crashed); Python >=3.11 floor check.
+- Docs truth pass: ARCHITECTURE.md (Recharts->Plotly, x-user-role->JWT),
+  README (Phase-B layout; WCAG claim qualified to PARTIAL evidence status).
+- Playwright/axe execution and Windows clean-host run remain environment-
+  bound (sandbox egress blocks the browser CDN — verified); tracked in
+  docs/CLAIMS_MATRIX.md rows 13-15. E2E spec strings statically re-verified.
+- Compliance gate 22/22 PASS; suite 136 passed; live smoke golden NPV intact.
+
 ## 1.6.0 — 2026-12-30 (Phase D: standards & compliance, D29–D33)
 
 - **D29** Structured assumptions registry `docs/assumptions/assumptions.yaml`

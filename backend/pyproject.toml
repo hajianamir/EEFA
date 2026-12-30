@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "eefa-backend"
 # Single version truth (Phase B, D22): app.core.config.read_version() and the
 # FastAPI app version read this value; frontend/package.json mirrors it.
-version = "1.6.0"
+version = "1.7.0"
 description = "Energy Economy & Financial Analysis (EEFA) backend"
 requires-python = ">=3.11"
 dependencies = [

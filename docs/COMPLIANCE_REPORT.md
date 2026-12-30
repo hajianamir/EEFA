@@ -137,3 +137,19 @@ Phase-D fixes beyond the checklist: two silent except-pass sites now log
 (B110), seeded-RNG/token_type justified nosec (B311/B105), venv upgraded
 (pillow/setuptools), SQLAlchemy models converted Column→typed Mapped
 (schema-identical; Alembic 0001 untouched).
+
+
+## Phase E — verification close-out (v1.7.0)
+
+| Item | Status | Evidence |
+|---|---|---|
+| Static a11y verification (all row-13 features in code) | **VERIFIED** | grep audit 2026-12-30: skip link, focus-visible, aria-describedby, chart role=img/aria-label, aria-current present; nav min-height raised to 40px |
+| E2E/axe spec currency (strings vs current UI) | **VERIFIED statically** | All asserted strings matched (dashboard, savings display names via API registry, levelized toast) |
+| Playwright/axe execution | **PENDING (environment)** | Sandbox egress blocks cdn.playwright.dev (http=000, curl exit 35); no local browser. Run in CI: `npx playwright install chromium && npx playwright test` |
+| start.bat clean-host integrity | **FIXED statically; execution pending** | Missing :refreshpath defined; requirements.lock regenerated (85 pins incl. Phase-B deps); Python floor check. Windows run pending |
+| Docs claims truth (README/ARCHITECTURE) | **FIXED** | Recharts/x-user-role/WCAG overclaims corrected to match CLAIMS_MATRIX |
+| Full gate + live smoke at 1.7.0 | **PASS** | 22/22; NPV 4,444,961.09 / minDSCR 2.1580460687691394 / balance 0.0 |
+
+All phases A–E complete. Remaining items are the three environment-bound
+verifications above (browser execution, Windows host, live PostgreSQL),
+tracked as PARTIAL in `docs/CLAIMS_MATRIX.md`.

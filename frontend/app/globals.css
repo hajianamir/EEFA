@@ -216,7 +216,7 @@ legend { font-weight: 700; padding: 0 6px; }
   cursor: pointer; font-weight: 700; font-size: 12.5px; text-transform: uppercase;
   letter-spacing: 0.06em; color: var(--muted-foreground); padding: 8px; min-height: 36px;
 }
-.navlink { display: block; padding: 8px 12px; border-radius: 9px; color: var(--foreground); text-decoration: none; font-size: 14.5px; min-height: 38px; }
+.navlink { display: block; padding: 8px 12px; border-radius: 9px; color: var(--foreground); text-decoration: none; font-size: 14.5px; min-height: 40px; }
 .navlink:hover { background: var(--background); }
 .navlink.active { background: var(--primary); color: var(--primary-foreground); font-weight: 700; }
 .maincol { min-width: 0; }
