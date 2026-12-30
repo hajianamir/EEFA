@@ -11,6 +11,8 @@ from .base import CarrierBase
 from .electricity import F
 
 class NaturalGasCarrier(CarrierBase):
+    savings_driver = "fuel_unit"
+    monetization_rule = "standard-volume gas saved (Sm3) x tariff (USD/Sm3)"
     carrier_id = "gas_natural"; display_name = "Natural Gas"; icon = "🔥"; group = "Gas"
     unit_canonical = "Sm3"
     unit_alternatives = [

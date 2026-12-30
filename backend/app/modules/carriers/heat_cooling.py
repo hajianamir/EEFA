@@ -26,6 +26,10 @@ def _fields(prefix_label, cons, price, punit, cop_b, cop_p, ef_default):
     ]
 
 class HeatCoolingBase(CarrierBase):
+    savings_driver = "thermal_kwh"
+    monetization_rule = "thermal energy saved (kWh_th = GJ_th x 277.778) x tariff (USD/kWh_th equivalent)"
+    def driver_saved(self, v, ctx):
+        return {"driver": "thermal_kwh", "quantity": ctx["net_savings"] * 277.7778, "unit": "kWh_th"}
     def baseline_consumption(self, v): return float(v.get("baseline_consumption_value", 0) or 0)
     def project_consumption(self, v): return float(v.get("project_consumption_value", 0) or 0)
     def technical_losses(self, v): return float(v.get("baseline_loss_rate", 0) or 0), float(v.get("project_loss_rate", 0) or 0)
@@ -38,7 +42,7 @@ class HeatCoolingBase(CarrierBase):
         cb = float(v.get("cop_baseline", 1) or 1); cp = float(v.get("cop_project", 1) or 1)
         return {"cop_baseline": cb, "cop_project": cp, "eer_project_btu_wh": round(cp * 3.412, 2),
                 "supply_temp_c": float(v.get("supply_temp_c", 0) or 0),
-                "energy_input_saved_kwh": round(ctx["energy_intensity"]["energy_saved_kwh"] if "energy_intensity" in ctx else (277.778/cb - 277.778/cp) * ctx["project_consumption"], 1),
+                "energy_input_saved_kwh": round(ctx.get("energy_saved_kwh", (277.778/cb - 277.778/cp) * ctx["project_consumption"]), 1),
                 "note": "COP falls as temperature lift rises: quote COP WITH supply temperature (ASHRAE rating conditions)."}
 
 class HeatCarrier(HeatCoolingBase):

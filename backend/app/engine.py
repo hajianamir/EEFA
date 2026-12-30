@@ -5,13 +5,13 @@ This facade re-exports the public API for backward compatibility.
 """
 from .modules.assumptions import *  # noqa: F401,F403
 from .modules.assumptions import TECHNOLOGIES, ASSUMPTION_VERSION, tech, annual_generation_mwh
-from .modules.valuation import crf, lcoe, lcoe_for_technology, capacity_value_mwh, valcoe, firm_lcoe, lcos
-from .modules.finance import npv, irr, mirr, payback, wacc, capm, debt_schedule, build_cashflow
+from .modules.valuation import crf, lcoe, lcoe_screening, lcoe_for_technology, lcoe_bankable, capacity_value_mwh, valcoe, firm_lcoe, lcos
+from .modules.finance import npv, irr, irr_all, xirr, mirr, payback, wacc, capm, debt_schedule, build_cashflow
 from .modules.savings import CARRIERS, carrier_savings, aggregate_savings
 from .modules.carriers import CARRIER_REGISTRY, get_carrier, list_carriers
 from .modules.carriers.base import tiered_cost, pv_of_savings
-from .modules.carbon import CCP_APPROVED_METHODOLOGIES, carbon_credits, cbdc_settlement, MRV_STAGES, mrv_next_stage
-from .modules.risk import sensitivity, monte_carlo
+from .modules.carbon import CCP_APPROVED_METHODOLOGIES, carbon_credits, cbdc_settlement, CBDC_STATES, methodology_registry, MRV_STAGES, mrv_next_stage
+from .modules.risk import sensitivity, two_way_sensitivity, driver_analysis, monte_carlo
 from .modules.rov import rov_tree
 from .modules.environmental import environmental, proforma
 from .modules.operations import dispatch, holt_forecast, predictive_maintenance_cost

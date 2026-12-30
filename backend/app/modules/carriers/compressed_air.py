@@ -12,6 +12,8 @@ from .base import CarrierBase
 from .electricity import F
 
 class CompressedAirCarrier(CarrierBase):
+    savings_driver = "energy_kwh"
+    monetization_rule = "compressor electricity saved (kWh) x electricity_tariff_usd_kwh"
     carrier_id = "air_compressed"; display_name = "Compressed Air"; icon = "💨"; group = "Compressed Air"
     unit_canonical = "Nm3_air"
     unit_alternatives = [
@@ -59,25 +61,30 @@ class CompressedAirCarrier(CarrierBase):
     def emission_factor(self, v):
         ei_p = self.energy_intensity(v)[1]
         return ei_p * float(v.get("emission_factor_kg_kwh", 0.23) or 0)
-    def calculate(self, v):
-        # Monetary savings for compressed air are ELECTRICITY savings; override year1 after generic calc.
-        r = super().calculate({**v, "tariff_year1": float(v.get("electricity_tariff_usd_kwh", 0.12) or 0) * 0})  # tariff placeholder 0 -> recompute below
-        eb, prod_b = self._energy_kwh(r["baseline_consumption"], float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("baseline_specific_power", 0) or 0))
-        ep, prod_p = self._energy_kwh(r["project_consumption"], float(v.get("project_leakage_rate", 0) or 0), float(v.get("project_specific_power", 0) or 0))
-        price = float(v.get("electricity_tariff_usd_kwh", 0.12) or 0)
-        year1 = (eb - ep) * price
-        r["year1_savings_usd"] = round(year1, 2)
-        yrs = int(v.get("lifetime_years", 10)); disc = float(v.get("discount_rate", 0.07)); esc = float(v.get("escalation_rate", 0.02))
-        from .base import pv_of_savings
-        r["annual_savings_series_usd"] = [round(year1 * (1 + esc) ** t, 2) for t in range(yrs)]
-        r["pv_savings_usd"] = round(pv_of_savings(year1, esc, disc, yrs), 2)
-        r["simple_payback_years"] = round(float(v.get("capex_measure", 0) or 0) / year1, 3) if year1 > 0 else None
-        r["npv_measure_usd"] = round(r["pv_savings_usd"] - float(v.get("capex_measure", 0) or 0), 2)
-        r["tariff_year1"] = price; r["tariff_unit"] = "USD/kWh (electricity driving compressors)"
-        r["co2e_avoided_t"] = round((eb - ep) * float(v.get("emission_factor_kg_kwh", 0.23) or 0) / 1000.0, 6)
-        r["extras"]["compressor_energy_kwh_yr"] = {"baseline": round(eb, 1), "project": round(ep, 1), "saved": round(eb - ep, 1)}
-        r["extras"]["produced_air_nm3_yr"] = {"baseline": round(prod_b, 1), "project": round(prod_p, 1)}
-        r["extras"]["leakage_reduction_pct_points"] = round((float(v.get("baseline_leakage_rate", 0) or 0) - float(v.get("project_leakage_rate", 0) or 0)) * 100, 2)
-        r["extras"]["heat_recovery_potential_kwh_th_yr_project"] = round(ep * float(v.get("heat_recovery_fraction", 0.5) or 0), 1)
-        return r
-    def extras(self, v, ctx): return {}
+    def _energies(self, v, ctx):
+        eb, _ = self._energy_kwh(ctx["baseline_consumption"], float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("baseline_specific_power", 0) or 0))
+        ep, _ = self._energy_kwh(ctx["project_consumption"], float(v.get("project_leakage_rate", 0) or 0), float(v.get("project_specific_power", 0) or 0))
+        return eb, ep
+    def driver_saved(self, v, ctx):
+        eb, ep = self._energies(v, ctx)
+        return {"driver": "energy_kwh", "quantity": eb - ep, "unit": "kWh"}
+    def monetize_year1(self, v, ctx):
+        # D9: compressed-air savings are ELECTRICITY savings. The driver is kWh
+        # (compressor energy baseline - project, incl. leakage via produced
+        # air), never Nm3 x electricity price. Dimensionally wrong products
+        # (Nm3/yr x USD/kWh) are impossible by construction here.
+        eb, ep = self._energies(v, ctx)
+        price = float(v.get("electricity_tariff_usd_kwh", 0.0) or 0.0)
+        return (eb - ep) * price
+    def co2e_avoided_t(self, v, ctx):
+        # D8: Nm3 saved -> produced-air difference -> kWh saved -> kgCO2e.
+        eb, ep = self._energies(v, ctx)
+        return (eb - ep) * float(v.get("emission_factor_kg_kwh", 0.0) or 0.0) / 1000.0
+    def extras(self, v, ctx):
+        eb, prod_b = self._energy_kwh(ctx["baseline_consumption"], float(v.get("baseline_leakage_rate", 0) or 0), float(v.get("baseline_specific_power", 0) or 0))
+        ep, prod_p = self._energy_kwh(ctx["project_consumption"], float(v.get("project_leakage_rate", 0) or 0), float(v.get("project_specific_power", 0) or 0))
+        return {"compressor_energy_kwh_yr": {"baseline": round(eb, 1), "project": round(ep, 1), "saved": round(eb - ep, 1)},
+                "produced_air_nm3_yr": {"baseline": round(prod_b, 1), "project": round(prod_p, 1)},
+                "leakage_reduction_pct_points": round((float(v.get("baseline_leakage_rate", 0) or 0) - float(v.get("project_leakage_rate", 0) or 0)) * 100, 2),
+                "heat_recovery_potential_kwh_th_yr_project": round(ep * float(v.get("heat_recovery_fraction", 0.5) or 0), 1),
+                "tariff_unit": "USD/kWh (electricity driving compressors)"}

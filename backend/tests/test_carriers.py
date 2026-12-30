@@ -53,7 +53,9 @@ def test_seawater_golden():
     # gross 100000; loss_adj=100000*0.07=7000; net 107000; year1=107000*1.8=192600
     assert r["net_savings"] == approx(107000)
     assert r["year1_savings_usd"] == approx(192600)
-    assert r["energy_intensity"]["energy_saved_kwh"] == approx((4.2-3.0)*900000)
+    # Phase-A D8 fix: energy saved = EI_base*Cons_base - EI_proj*Cons_proj (volume effect included),
+    # previously (EI_base-EI_proj)*Cons_proj missed baseline-volume savings.
+    assert r["energy_intensity"]["energy_saved_kwh"] == approx(4.2*1000000 - 3.0*900000)
     assert r["extras"]["brine_volume_m3_yr"]["project"] > 0
 
 def test_wastewater_golden():

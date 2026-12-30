@@ -47,15 +47,37 @@ def aggregate_savings(items: list[dict[str, Any]], carbon_price_usd_t: float = 5
         if it["carrier_id"] == "electricity": elec_saved_mwh += r["net_savings"]
         key = r["finance_carrier_key"]
         esc = float((it.get("values") or {}).get("escalation_rate", 0.02) or 0.02)
-        price = (r["year1_savings_usd"] / r["net_savings"]) if r["net_savings"] else float((it.get("values") or {}).get("tariff_year1", 0) or 0)
-        if key in finance_ready:  # multiple water sources aggregate into one finance line
+        # D9: finance lines carry the carrier's own savings driver. qty_saved /
+        # unit_price are always a dimensionally consistent pair (driver qty x
+        # driver price = year-1 USD); canonical-unit quantities are kept in
+        # separate explicit fields so nothing conflates e.g. Nm3 with kWh.
+        drv = r.get("driver_saved") or {"driver": r.get("savings_driver", "canonical_unit"),
+                                        "quantity": r["net_savings"], "unit": r["unit_canonical"]}
+        dqty = float(drv.get("quantity") or 0.0)
+        price = (r["year1_savings_usd"] / dqty) if dqty else 0.0
+        if key in finance_ready:  # multiple carriers/sources under one finance key (e.g. water sources)
             prev = finance_ready[key]
-            finance_ready[key] = {"qty_saved": prev["qty_saved"] + r["net_savings"], "unit_price": price,
-                                  "escalation": esc, "annual_money_saved": prev["annual_money_saved"] + r["year1_savings_usd"],
+            if prev.get("driver") != drv.get("driver") or prev.get("driver_unit") != drv.get("unit"):
+                raise ValueError(f"Cannot merge carrier '{it['carrier_id']}' into finance line '{key}': driver "
+                                 f"{drv.get('driver')}/{drv.get('unit')} differs from existing line driver "
+                                 f"{prev.get('driver')}/{prev.get('driver_unit')}.")
+            money = prev["annual_money_saved"] + r["year1_savings_usd"]
+            qty = prev["qty_saved"] + dqty
+            finance_ready[key] = {"qty_saved": qty,
+                                  "unit_price": (money / qty) if qty else 0.0,  # qty x price reconciles to annual money
+                                  "driver": drv.get("driver"), "driver_unit": drv.get("unit"),
+                                  "canonical_qty_saved": prev.get("canonical_qty_saved", 0.0) + r["net_savings"],
+                                  "canonical_unit": r["unit_canonical"],
+                                  "escalation": esc, "annual_money_saved": money,
+                                  "capex_measure_usd": prev.get("capex_measure_usd", 0.0) + r["capex_measure_usd"],
                                   "baseline_qty": prev.get("baseline_qty", 0) + r["baseline_consumption"]}
         else:
-            finance_ready[key] = {"qty_saved": r["net_savings"], "unit_price": price, "escalation": esc,
-                                  "annual_money_saved": r["year1_savings_usd"], "baseline_qty": r["baseline_consumption"]}
+            finance_ready[key] = {"qty_saved": dqty, "unit_price": price, "driver": drv.get("driver"),
+                                  "driver_unit": drv.get("unit"),
+                                  "canonical_qty_saved": r["net_savings"], "canonical_unit": r["unit_canonical"],
+                                  "escalation": esc, "annual_money_saved": r["year1_savings_usd"],
+                                  "capex_measure_usd": r["capex_measure_usd"],
+                                  "baseline_qty": r["baseline_consumption"]}
     series = [sum(r["annual_savings_series_usd"][t] for r in results if t < len(r["annual_savings_series_usd"])) for t in range(max_years)]
     return {
         "carriers": results,
@@ -68,6 +90,6 @@ def aggregate_savings(items: list[dict[str, Any]], carbon_price_usd_t: float = 5
                             "note": "Feed additional_tco2e_per_year into the carbon module / Finance carbon_credits_t_per_year."},
         "valcoe_coupling": {"electricity_net_saving_mwh": round(elec_saved_mwh, 3),
                             "pumping_and_compressor_electricity_saved_kwh": round(elec_kwh_saved, 1),
-                            "note": "Electricity-carrier savings reduce net demand (capture-price uplift in VALCOE); pumping/compressor kWh savings from water/air carriers monetise via the electricity tariff in finance_ready."},
+                            "note": "Electricity-carrier savings reduce net demand (capture-price uplift in VALCOE); pumping/compressor kWh savings from water/air carriers are monetised inside each carrier's own year-1 USD (driver-consistent finance_ready lines). Measure CAPEX per finance line flows into Finance project CAPEX (D1)."},
         "warnings": [f"{r['carrier_id']}: {w}" for r in results for w in r["warnings"]],
     }

@@ -16,6 +16,8 @@ PATHWAYS = {
 }
 
 class HydrogenCarrier(CarrierBase):
+    savings_driver = "mass_kg"
+    monetization_rule = "hydrogen saved (kg) x tariff (USD/kg)"
     carrier_id = "hydrogen"; display_name = "Hydrogen"; icon = "H₂"; group = "Hydrogen"
     unit_canonical = "kg"
     unit_alternatives = [

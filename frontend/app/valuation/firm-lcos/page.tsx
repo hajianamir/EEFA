@@ -26,6 +26,12 @@ export default function FirmPage() {
       purpose={`Make ${tech.label} firm: add storage and overbuild cost, credit resource complementarity. LCOS prices the storage itself (USD per MWh discharged) — essential for ${technology === "battery_storage" ? "your selected technology" : "battery technologies"}.`}
       standards={["OECD-NEA/EPRI 2025 (storage medians)", "NREL ATB 2024"]}>
       <ErrorNotice msg={err} />
+      {fr?.method === "indicative_heuristic" && (
+        <div className="notice" role="note"><strong>Indicative heuristic:</strong> {fr.warnings?.[0] || "Adder model without firming optimisation or dispatch."}</div>
+      )}
+      {fr?.method === "simplified_firming_model" && (
+        <div className="notice" role="note"><strong>Simplified firming model:</strong> annual-energy balance with storage sized by cycles/duration — not a chronological dispatch optimisation.</div>
+      )}
       <div className="grid kpis">
         <KpiCard label="Base LCOE (USD/MWh)" value={fr ? fmt2(fr.base_lcoe_usd_mwh) : "—"} />
         <KpiCard label="Firm LCOE (USD/MWh)" value={fr ? fmt2(fr.firm_lcoe_usd_mwh) : "—"} tone="neg" sub={fr ? `storage adder ${fmt2(fr.storage_adder_usd_mwh)}` : ""} />

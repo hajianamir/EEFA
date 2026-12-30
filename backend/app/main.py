@@ -18,6 +18,14 @@ REPORTS_DIR = ROOT / "reports"; REPORTS_DIR.mkdir(exist_ok=True)
 
 app = FastAPI(title="Energy Economy & Financial Analysis (EEFA)", version="1.0.0",
               description="LCOE/VALCOE and comprehensive techno-economic analysis. See /docs and docs/STANDARDS.md.")
+
+# Phase-A (D10/D11): calculation validation errors are client errors (422)
+# with a clear English message, never a bare 500.  (Full error envelope with
+# request IDs arrives with the Phase-B API hardening.)
+@app.exception_handler(ValueError)
+async def _value_error_handler(request, exc):
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
+
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 
 # ---------------------------------------------------------------- repository
@@ -87,6 +95,8 @@ def api_valcoe(body: CalcIn):
         capacity_credit_x=p.get("capacity_credit_x", t["capacity_credit"]), capacity_credit_system=p.get("capacity_credit_system", 0.5),
         capacity_price_kw_yr=p.get("capacity_price_kw_yr", 50), cf=p.get("capacity_factor", t["cf"]),
         flexibility_x=t["flexibility"], flexibility_system=p.get("flexibility_system", 0.6),
+        flexibility_value_x_usd_mwh=p.get("flexibility_value_x_usd_mwh"),
+        flexibility_value_system_usd_mwh=p.get("flexibility_value_system_usd_mwh"),
         renewable_share=p.get("renewable_share", 0.3), discount_rate=p.get("discount_rate", 0.07))
 
 @app.post("/api/firm-lcoe")
@@ -94,7 +104,11 @@ def api_firm(body: CalcIn):
     p = body.payload; t = eng.tech(p.get("technology", "solar_pv"))
     base = eng.lcoe_for_technology(p.get("technology", "solar_pv"))["lcoe_usd_mwh"]
     return eng.firm_lcoe(base, storage_capex_kw=p.get("storage_capex_kw", 0), overbuild_factor=p.get("overbuild_factor", 1.0),
-        complementarity_discount=p.get("complementarity_discount", 0.0), cf=p.get("capacity_factor", t["cf"]))
+        complementarity_discount=p.get("complementarity_discount", 0.0), cf=p.get("capacity_factor", t["cf"]),
+        firm_energy_mwh_yr=p.get("firm_energy_mwh_yr"), base_generation_mwh_yr=p.get("base_generation_mwh_yr"),
+        residual_deficit_mwh_yr=p.get("residual_deficit_mwh_yr"), storage_capex_kwh=p.get("storage_capex_kwh"),
+        storage_duration_h=p.get("storage_duration_h", 4.0), storage_cycles_per_year=p.get("storage_cycles_per_year", 250.0),
+        round_trip_efficiency=p.get("round_trip_efficiency", 0.85), charging_price_mwh=p.get("charging_price_mwh"))
 
 @app.post("/api/lcos")
 def api_lcos(body: CalcIn): return eng.lcos(**{k: v for k, v in (body.payload or {}).items() if k in eng.lcos.__code__.co_varnames})
@@ -247,7 +261,14 @@ def outbox(limit: int = 100):
 # ---------------------------------------------------------------- reports
 def _report_rows(project: dict):
     inp = project["inputs"]; cf = eng.build_cashflow(inp)
-    sens = eng.sensitivity(inp, {"capex_usd_kw": (-0.2, 0.2), "electricity_price_usd_mwh": (-0.2, 0.2), "capacity_factor": (-0.15, 0.15)})
+    # Phase-A (D14): sensitivity validates parameters; the report only varies
+    # parameters resolvable from the stored inputs / technology defaults.
+    _tech = eng.TECHNOLOGIES.get(inp.get("technology", ""), {})
+    _resolvable = {"capex_usd_kw", "capacity_factor"} if _tech else set()
+    _params = {k: v for k, v in {"capex_usd_kw": (-0.2, 0.2), "electricity_price_usd_mwh": (-0.2, 0.2),
+                                 "capacity_factor": (-0.15, 0.15)}.items()
+               if k in inp or k in _resolvable}
+    sens = eng.sensitivity(inp, _params) if _params else {"base": cf["indicators"].get("npv_usd"), "metric": "npv_usd", "tornado": []}
     env = eng.environmental(technology=inp.get("technology", "solar_pv"), capacity_kw=inp.get("capacity_kw", 1000))
     return cf, sens, env
 
@@ -323,7 +344,7 @@ def generate_report(project: dict, fmt: str) -> Path:
         from openpyxl import Workbook
         wb = Workbook(); ws = wb.active; ws.title = "Indicators"
         ws.append(["EEFA report", project["name"]]); ws.append(["Assumption version", eng.ASSUMPTION_VERSION])
-        for k, v in ind.items(): ws.append([k, v])
+        for k, v in ind.items(): ws.append([k, json.dumps(v) if isinstance(v, (list, dict)) else v])
         ws2 = wb.create_sheet("Cashflow")
         for r in cf["years"]: ws2.append([r["year"], r["revenue"], r["ebitda"], r["net_income"], r["dscr"]])
         ws3 = wb.create_sheet("Assumptions&Env"); ws3.append(["input", json.dumps(project["inputs"])]); ws3.append(["environment", json.dumps(env)])

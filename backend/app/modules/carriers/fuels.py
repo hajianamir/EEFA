@@ -17,6 +17,8 @@ from .base import CarrierBase
 from .electricity import F
 
 class FuelCarrier(CarrierBase):
+    savings_driver = "fuel_unit"
+    monetization_rule = "fuel saved (canonical fuel unit) x tariff (USD/canonical unit)"
     ncv_gj_per_t: float = 43.0; co2_kg_per_gj: float = 74.1; density_kg_l: float | None = 0.835
     lifecycle_kg_per_gj: float | None = None  # biofuels: lifecycle EF instead of combustion
     def baseline_consumption(self, v): return float(v.get("baseline_consumption_value", 0) or 0)
@@ -52,7 +54,7 @@ def _fuel_fields(cid, canon, cons, price_def, price_unit, ncv, ef, dens, lifecyc
         F("baseline_loss_rate", "Baseline storage/handling loss", "fraction", "baseline", 0.01, "Evaporation/spillage/handling losses.", "Site estimate", 0, 0.5, 0.005),
         F("project_loss_rate", "Project storage/handling loss", "fraction", "project", 0.005, "", "Design", 0, 0.5, 0.005),
         F("heating_value_gj_per_tonne", "Net calorific value (NCV)", "GJ/t", "technical", ncv, "IPCC 2006 Tier-1 default; override with supplier analysis.", "IPCC 2006 Vol.2 Table 1.2"),
-        F("tariff_year1", f"Fuel price (year 1)", price_unit, "regulatory", price_def, "Delivered price incl. excise/carbon tax as applicable; record taxes in source note.", "User procurement"),
+        F("tariff_year1", "Fuel price (year 1)", price_unit, "regulatory", price_def, "Delivered price incl. excise/carbon tax as applicable; record taxes in source note.", "User procurement"),
         F("capex_measure", "Measure CAPEX", "USD", "financial", 80000, "", "User estimate"),
         F("lifetime_years", "Measure lifetime", "years", "financial", 15, "", "", 1, 60, 1),
         F("discount_rate", "Discount rate", "/yr", "financial", 0.07, "", "EN 17463", 0, 0.5, 0.01),

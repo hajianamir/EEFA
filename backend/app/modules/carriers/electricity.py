@@ -1,6 +1,5 @@
 """Electricity carrier (A1.1): grid/self-generation savings with T&D losses."""
 from __future__ import annotations
-from typing import Any
 from .base import CarrierBase
 
 def F(key, label, unit, section, default, hint="", source="", mn=None, mx=None, step=None):
@@ -11,6 +10,10 @@ def F(key, label, unit, section, default, hint="", source="", mn=None, mx=None, 
     return d
 
 class ElectricityCarrier(CarrierBase):
+    savings_driver = "energy_kwh"
+    monetization_rule = "net electricity saved (kWh) x tariff (USD/kWh); canonical consumption tracked in MWh"
+    def driver_saved(self, v, ctx):
+        return {"driver": "energy_kwh", "quantity": ctx["net_savings"] * 1000.0, "unit": "kWh"}
     carrier_id = "electricity"; display_name = "Electricity"; icon = "⚡"; group = "Electricity"
     unit_canonical = "MWh"
     unit_alternatives = [

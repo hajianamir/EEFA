@@ -12,18 +12,16 @@ Research anchors (2026-12-30):
 - Pumping energy from hydraulics: E = rho*g*H/(3.6e6*eta).
 """
 from __future__ import annotations
-from typing import Any
 from .base import CarrierBase
 from .electricity import F
 
 ALT = [
     {"unit": "m3", "label": "m³", "factor_to_canonical": 1.0},
-    {"unit": "L", "label:": "litres", "factor_to_canonical": 0.001},
+    {"unit": "L", "label": "litres", "factor_to_canonical": 0.001},
     {"unit": "kL", "label": "kilolitres (1000 L)", "factor_to_canonical": 1.0},
     {"unit": "MG", "label": "million gallons (US)", "factor_to_canonical": 3785.41},
     {"unit": "kgal", "label": "thousand gallons", "factor_to_canonical": 3.78541},
 ]
-ALT[1]["label"] = "litres"
 
 COMMON = [
     F("baseline_loss_rate", "Baseline technical loss rate (leakage/backwash/reject)", "fraction", "baseline", 0.15, "Non-revenue water / process losses before measure.", "AWWA M36 (indicative)", 0, 0.9, 0.01),
@@ -33,7 +31,9 @@ COMMON = [
     F("lifetime_years", "Measure lifetime", "years", "financial", 20, "", "", 1, 60, 1),
     F("discount_rate", "Discount rate", "/yr", "financial", 0.07, "", "EN 17463", 0, 0.5, 0.01),
     F("escalation_rate", "Tariff escalation", "/yr", "financial", 0.02, "", "", -0.1, 0.3, 0.005),
-    F("emission_factor_kg_m3", "Supply emission factor", "kgCO2e/m3", "technical", 0.3, "Embodied emissions of supply (energy-driven mostly).", "User LCA / utility report", 0),
+    F("emission_factor_kg_m3", "Supply (volume) emission factor — legacy fallback", "kgCO2e/m3", "technical", 0.3, "Used only when no grid EF / energy intensities are supplied. Prefer the energy-based method below.", "User LCA / utility report", 0),
+    F("grid_emission_factor_kg_kwh", "Grid emission factor for energy savings", "kgCO2e/kWh", "technical", 0.23, "Applied to (EI_base x Cons_base - EI_proj x Cons_proj) kWh saved. Supplying this field switches CO2e to the dimensionally correct energy method (D8).", "IEA/EEA grid EF (indicative preset) — override with your marginal grid factor", 0),
+    F("electricity_tariff_usd_kwh", "Electricity tariff for pumping/energy savings", "USD/kWh", "regulatory", 0.12, "Monetises energy-intensity savings (kWh saved x tariff) in addition to volume savings x water tariff. Supplying this field enables energy monetisation (D8).", "User utility bill (indicative preset)", 0),
 ]
 CONS = [
     F("baseline_consumption_value", "Baseline water consumption/abstraction", "m3/yr", "baseline", 500000, "Pre-project volume on the agreed boundary.", "Metering (ISO 24511 assessment)"),
@@ -43,6 +43,9 @@ STD_WATER = ["ISO 24510/24511/24512/24513 (water services)", "WHO Guidelines for
 
 class WaterBase(CarrierBase):
     unit_canonical = "m3"; unit_alternatives = ALT; group = "Water"
+    savings_driver = "volume_m3"
+    monetization_rule = ("net volume saved (m3) x water tariff_year1 (USD/m3)"
+                         " + energy saved (kWh) x electricity_tariff_usd_kwh when supplied")
     icon = "💧"; standards = STD_WATER
     def baseline_consumption(self, v): return float(v.get("baseline_consumption_value", 0) or 0)
     def project_consumption(self, v): return float(v.get("project_consumption_value", 0) or 0)
@@ -50,6 +53,29 @@ class WaterBase(CarrierBase):
     def emission_factor(self, v): return float(v.get("emission_factor_kg_m3", 0.3) or 0)
     def energy_intensity(self, v):
         return float(v.get("baseline_energy_intensity_kwh_per_unit", 0) or 0), float(v.get("project_energy_intensity_kwh_per_unit", 0) or 0)
+    def monetize_year1(self, v, ctx):
+        # D8: volume savings at the water tariff PLUS energy-intensity savings
+        # monetised at the electricity tariff (pumping/compression energy is a
+        # real cash saving, not just a reporting metric). The energy term is
+        # only added when the electricity tariff field is supplied, so legacy
+        # calls that pass only a water tariff keep the volume-only result.
+        tiers = v.get("tiers") if isinstance(v.get("tiers"), list) and v.get("tiers") else None
+        if tiers:
+            from .base import tiered_cost
+            vol = tiered_cost(ctx["baseline_consumption"], tiers) - tiered_cost(ctx["project_consumption"], tiers)
+        else:
+            vol = ctx["net_savings"] * float(v.get("tariff_year1", 0.0) or 0.0)
+        if "electricity_tariff_usd_kwh" in v and ctx.get("energy_saved_kwh"):
+            vol += ctx["energy_saved_kwh"] * float(v.get("electricity_tariff_usd_kwh") or 0.0)
+        return vol
+    def co2e_avoided_t(self, v, ctx):
+        # D8: dimensionally correct method - emissions follow the ENERGY saved
+        # (kWh x grid EF), because water supply emissions are energy-driven and
+        # the project changes energy intensity. Falls back to the volume EF
+        # only when the grid EF field is not supplied.
+        if "grid_emission_factor_kg_kwh" in v:
+            return ctx.get("energy_saved_kwh", 0.0) * float(v.get("grid_emission_factor_kg_kwh") or 0.0) / 1000.0
+        return ctx["net_savings"] * self.emission_factor(v) / 1000.0
 
 class SeawaterCarrier(WaterBase):
     carrier_id = "water_seawater"; display_name = "Water — Seawater (desalination)"; icon = "🌊"

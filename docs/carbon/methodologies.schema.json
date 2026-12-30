@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://icvcm.org/ccp/methodologies.schema.json",
+  "title": "EEFA carbon methodology registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["registry_version", "methodologies"],
+  "properties": {
+    "registry_version": {"type": "string"},
+    "uncertainty_deduction_cap_pct": {"type": ["number", "null"]},
+    "uncertainty_cap_note": {"type": "string"},
+    "methodologies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["methodology_id", "name", "version", "approval_body", "approval_date",
+                     "validity", "source_url", "applicability", "removal_type",
+                     "buffer_pct", "uncertainty_cap_pct", "ccp_listed", "verification_status"],
+        "properties": {
+          "methodology_id": {"type": "string", "minLength": 1},
+          "name": {"type": "string", "minLength": 1},
+          "version": {"type": ["string", "null"]},
+          "approval_body": {"type": "string"},
+          "approval_date": {"type": ["string", "null"]},
+          "validity": {"type": ["string", "null"]},
+          "source_url": {"type": "string", "format": "uri"},
+          "applicability": {"type": "string"},
+          "removal_type": {"type": ["string", "null"], "enum": ["reduction", "removal", "nature-based", "daccu", null]},
+          "buffer_pct": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+          "uncertainty_cap_pct": {"type": ["number", "null"], "minimum": 0, "maximum": 100},
+          "ccp_listed": {"type": "boolean"},
+          "verification_status": {"type": "string"}
+        }
+      }
+    }
+  }
+}

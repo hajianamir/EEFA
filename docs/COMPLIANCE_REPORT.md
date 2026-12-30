@@ -6,7 +6,7 @@ with the reason and the upgrade path. No citations are fabricated.
 
 ## Test evidence (this build)
 
-- `pytest backend/tests -q` → **71 passed** (20 base + 19 carrier (A10) + 32 levelized (B8)) (engine golden/hand-calc tests + API/integration:
+- `pytest backend/tests -q` → **113 passed** (20 base + 19 carrier (A10) + 32 levelized (B8) + 42 Phase-A remediation (D1–D15)) (engine golden/hand-calc tests + API/integration:
   project→scenario→compare→approve→report flow, role enforcement, carbon 422 enforcement).
 - `npm run build` (Next.js 16.5.3, TypeScript strict) → **compiled successfully**.
 - Live smoke: backend `/api/health` OK; frontend HTTP 200; `/api/cashflow` via the Next
@@ -42,6 +42,36 @@ with the reason and the upgrade path. No citations are fabricated.
 | 24 | Reports "Levelized Costs" section + appendix citations | **Pass** | HTML/XLSX/DOCX/PDF builders; test asserts section + sheet |
 | 25 | Reference-value tests pass, loop converged | **Pass** | Task54 goldens ±2%; IEA H2/LCOA bands; SWRO band; allocation ±0.1%; 71/71 pytest |
 
+
+## Phase A remediation criteria (D1–D15 — financial core)
+
+Evidence: `backend/tests/test_phase_a.py` (42 tests) + full-suite re-run (113 passed).
+Milestone: `docs/milestones/phase-a-financial-core.md`. Plan: `phase-a-remediation-plan.md`.
+
+| Defect | Fix | Test evidence |
+|---|---|---|
+| D1 | Measure CAPEX (per carrier line or explicit) enters project uses at close/measure year, depreciated | `test_d1_*` (3) |
+| D2 | Single CFADS definition; sculpting fixed-point iteration; DSCR reported = DSCR sized | `test_d2_*`, legacy `test_sculpted_debt_meets_target_approx` |
+| D3 | FIFO tax-loss ledger, configurable expiry + utilisation cap, jurisdiction recorded | `test_d3_*` |
+| D4 | Real IS/CFS/BS with sources=uses opening identity; balance check 0 (±0.05 rounding) every period | `test_d4_*` (5 parametrized), `test_d4_proforma_*` |
+| D5 | Construction+IDC, DSRA/MRA, commitment fees, insurance/land/contract O&M escalations, multi-rate inflation, FX multi-currency, VAT, WHT, PPA/merchant/capture curves, curtailment/availability, capacity+ancillary revenue, mid-year, sub-annual periods, XIRR dates, multi-tranche/floating debt, covenants+equity cure, asset-sale recapture, distinct decommissioning, WC components, green fees/other items | `test_d5_*` (5) |
+| D6 | LCOE screening labeled; bankable post-tax levered LCOE (equity-NPV-zero price); reduces to screening at tax=0/debt=0; OECD-NEA/EPRI 2025 NOAK band test (56–87) | `test_d6_*` (2) |
+| D7 | VALCOE: IEA structure, absolute-flexibility path or labeled heuristic; Firm LCOE: simplified firming model or labeled heuristic; LCOS discounted with degradation/replacement | `test_d7_*` (3) |
+| D8 | Emissions = driver-saved × dimensionally correct EF (water: kWh saved × grid EF; air: kWh × grid EF); water EI monetized at electricity tariff | `test_d8_*` |
+| D9 | Carriers declare `savings_driver`, delegate `monetize_year1`/`driver_saved`/`co2e_avoided_t`; finance_ready lines carry driver qty/unit/price + measure CAPEX | `test_d8_d9_*` |
+| D10 | Pydantic v2 `FinanceInput(extra="forbid")`; unknown technology/typo keys raise clear English errors (422 via API) | `test_d10_*` |
+| D11 | Per-field + cross-field validators (capacity>0, CF∈(0,1], life≥1, discount>−1, debt_fraction∈[0,1], …) | `test_d11_*` (10 parametrized) |
+| D12 | `irr_all` (all roots), XIRR with real dates, mid-year discounted payback | `test_d12_*` |
+| D13 | MC histogram counts; VaR/CVaR signed loss units + magnitudes from full distribution; NPV/IRR/LCOE/min-DSCR distributions; Gaussian-copula correlation; Geweke convergence; lognormal guard; seeded | `test_d13_*` (2) |
+| D14 | Sensitivity validates existence/numeric (technology-default resolution, never 0); two-way grid; driver analysis with variance shares; spider series | `test_d14_*` |
+| D15 | `direct_measurement=None` default + removal blocking; `docs/carbon/methodologies.yaml` + JSON Schema validation test; methodology buffer/uncertainty caps with warnings; CBDC state machine with escrow/atomic DvP/reconciliation, labeled simulation | `test_d15_*` (3) |
+
+Honest residual notes (Phase A exit): structured assumption registry (D30) and
+module packaging (D16) are Phase B/D work — Phase A stores citations as before
+except the carbon registry and valuation reference constants. The bankable-LCOE
+reference test asserts the OECD-NEA/EPRI published *range* (56–87), not the
+median point, because country submissions/discount conventions differ.
+
 ## Requirement mapping (brief §12)
 
 | # | Criterion | Status | Evidence / deviation |
@@ -53,7 +83,7 @@ with the reason and the upgrade path. No citations are fabricated.
 | 5 | Reporting DOCX/PDF/XLSX/HTML + narrative + audit | **Pass** | Report endpoints for all 4 formats (XLSX exercised in tests), driver narrative function, outbox/audit rows per generation. |
 | 6 | Help Center + USER_MANUAL.pdf | **Pass** | Searchable Help Center (11 articles, formulas, standards, examples, limitations, glossary); docs/USER_MANUAL.pdf generated. |
 | 7 | WCAG 2.2 AA / EN 301 549 | **Partial** | Implemented: labels+hints, aria-describedby errors, focus-visible, 40px targets, table scope/caption, chart text alternatives, consistent (?) help (3.2.6), skip link. axe-core E2E spec provided (`frontend/tests/e2e.spec.ts`) but not executed in sandbox (no browser) — run in CI with Playwright to close. |
-| 8 | Full suite passes, loop converged | **Pass (backend)** | 71/71 pytest; frontend build pass (24 routes); live smoke pass incl. /api/v1 carriers & savings. Playwright E2E pending CI (see #7). |
+| 8 | Full suite passes, loop converged | **Pass (backend)** | 113/113 pytest; frontend build pass (24 routes); live smoke pass incl. /api/v1 carriers & savings. Playwright E2E pending CI (see #7). |
 | 9 | Entirely English | **Pass** | UI, reports, help, logs, docs in English. |
 | 10 | Extensibility | **Pass** | CONTRIBUTING.md + `backend/app/modules/_template.py` + technology registry (no core edits to add a technology). |
 
