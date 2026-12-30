@@ -25,7 +25,15 @@ const outboxColumns: ColumnDef<OutboxRow>[] = [
   { accessorKey: "created_at", header: "When (UTC)", cell: ({ getValue }) => fmtTime(getValue() as string) },
   { accessorKey: "event_type", header: "Event type" },
   { accessorKey: "status", header: "Delivery status", cell: ({ row }) => row.original.status || (row.original.published ? "published" : "pending") },
-  { accessorKey: "payload", header: "Payload", cell: ({ getValue }) => <span className="block max-w-[420px] overflow-hidden text-ellipsis whitespace-nowrap" title={String(getValue())}>{String(getValue())}</span> },
+  {
+    accessorKey: "payload",
+    header: "Payload",
+    cell: ({ getValue }) => (
+      <span className="block max-w-[420px] overflow-hidden text-ellipsis whitespace-nowrap" title={String(getValue())}>
+        {String(getValue())}
+      </span>
+    ),
+  },
 ];
 
 function DataTable<T>({ caption, columns, data, emptyText }: { caption: string; columns: ColumnDef<T>[]; data: T[]; emptyText: string }) {
@@ -36,22 +44,36 @@ function DataTable<T>({ caption, columns, data, emptyText }: { caption: string; 
       <table>
         <caption>{caption}</caption>
         <thead>
-          {table.getHeaderGroups().map(hg => (
-            <tr key={hg.id}>{hg.headers.map(h => (
-              <th key={h.id} scope="col">{flexRender(h.column.columnDef.header, h.getContext())}</th>
-            ))}</tr>
+          {table.getHeaderGroups().map((hg) => (
+            <tr key={hg.id}>
+              {hg.headers.map((h) => (
+                <th key={h.id} scope="col">
+                  {flexRender(h.column.columnDef.header, h.getContext())}
+                </th>
+              ))}
+            </tr>
           ))}
         </thead>
         <tbody>
-          {table.getRowModel().rows.map(row => (
+          {table.getRowModel().rows.map((row) => (
             <tr key={row.id}>
-              {row.getVisibleCells().map((c, i) => i === 0
-                ? <th key={c.id} scope="row">{flexRender(c.column.columnDef.cell, c.getContext())}</th>
-                : <td key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>)}
+              {row.getVisibleCells().map((c, i) =>
+                i === 0 ? (
+                  <th key={c.id} scope="row">
+                    {flexRender(c.column.columnDef.cell, c.getContext())}
+                  </th>
+                ) : (
+                  <td key={c.id}>{flexRender(c.column.columnDef.cell, c.getContext())}</td>
+                ),
+              )}
             </tr>
           ))}
           {!data.length && (
-            <tr><th scope="row" colSpan={columns.length}>{emptyText}</th></tr>
+            <tr>
+              <th scope="row" colSpan={columns.length}>
+                {emptyText}
+              </th>
+            </tr>
           )}
         </tbody>
       </table>
@@ -60,7 +82,7 @@ function DataTable<T>({ caption, columns, data, emptyText }: { caption: string; 
 }
 
 export default function GovernancePage() {
-  const user = useStore(s => s.user);
+  const user = useStore((s) => s.user);
   const role = user?.role || "analyst";
 
   const auditQuery = useQuery({
@@ -80,13 +102,16 @@ export default function GovernancePage() {
   const loadError = (auditQuery.error || outboxQuery.error) as Error | null;
 
   return (
-    <ModuleShell title="Governance — Audit Trail & Outbox Events" moduleCode="5.19 / 4.3" helpSlug="governance"
+    <ModuleShell
+      title="Governance — Audit Trail & Outbox Events"
+      moduleCode="5.19 / 4.3"
+      helpSlug="governance"
       purpose="Every project, scenario, approval and report action writes an Audit row (who, when, what) and an Outbox event in the same database transaction — the backbone for collaboration, commentary history and reproducible reporting."
-      standards={["ISO/IEC 25010 (maintainability/auditability)", "ISO/TS 14076 documentation"]}>
+      standards={["ISO/IEC 25010 (maintainability/auditability)", "ISO/TS 14076 documentation"]}
+    >
       <p className="lead" style={{ marginTop: -8 }}>
-        Signed in as <strong>{user?.username || "…"}</strong> ({role}). Analysts create/edit, Reviewers comment and
-        generate reports, Managers approve — enforced by the server from your login token. Try approving in Scenarios
-        to see a 403 recorded.
+        Signed in as <strong>{user?.username || "…"}</strong> ({role}). Analysts create/edit, Reviewers comment and generate reports, Managers approve —
+        enforced by the server from your login token. Try approving in Scenarios to see a 403 recorded.
       </p>
       <ErrorNotice msg={loadError ? `Could not load governance data: ${loadError.message}` : ""} />
       <div className="btnrow">
@@ -100,12 +125,20 @@ export default function GovernancePage() {
           <TabsTrigger value="outbox">Outbox events</TabsTrigger>
         </TabsList>
         <TabsContent value="audit">
-          <DataTable caption="Audit trail (latest first)" columns={auditColumns} data={auditQuery.data || []}
-            emptyText={auditQuery.isPending ? "Loading audit trail…" : "No events yet — save a project in Scenarios."} />
+          <DataTable
+            caption="Audit trail (latest first)"
+            columns={auditColumns}
+            data={auditQuery.data || []}
+            emptyText={auditQuery.isPending ? "Loading audit trail…" : "No events yet — save a project in Scenarios."}
+          />
         </TabsContent>
         <TabsContent value="outbox">
-          <DataTable caption="Outbox events (reliable cross-module notifications; status: pending → published, or dead-letter)" columns={outboxColumns} data={outboxQuery.data || []}
-            emptyText={outboxQuery.isPending ? "Loading outbox…" : "No events yet."} />
+          <DataTable
+            caption="Outbox events (reliable cross-module notifications; status: pending → published, or dead-letter)"
+            columns={outboxColumns}
+            data={outboxQuery.data || []}
+            emptyText={outboxQuery.isPending ? "Loading outbox…" : "No events yet."}
+          />
         </TabsContent>
       </Tabs>
     </ModuleShell>

@@ -7,9 +7,7 @@ import { NumField, ResultTable } from "./ui";
 afterEach(cleanup);
 
 function setup(onChange = vi.fn(), extra: { error?: string } = {}) {
-  const utils = render(
-    <NumField label="Capacity" unit="kW" hint="Installed capacity" value={5} onChange={onChange} {...extra} />
-  );
+  const utils = render(<NumField label="Capacity" unit="kW" hint="Installed capacity" value={5} onChange={onChange} {...extra} />);
   const input = utils.container.querySelector("input") as HTMLInputElement;
   return { ...utils, input, onChange };
 }

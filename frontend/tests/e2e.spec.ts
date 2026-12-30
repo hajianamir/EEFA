@@ -61,13 +61,15 @@ test.describe("Phase C — WCAG 2.2 AA audits (axe-core)", () => {
       await page.goto(path);
       await page.waitForTimeout(1500);
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-      expect(results.violations, `violations on ${path}: ${JSON.stringify(results.violations.map(v => v.id))}`).toEqual([]);
+      expect(results.violations, `violations on ${path}: ${JSON.stringify(results.violations.map((v) => v.id))}`).toEqual([]);
     }
   });
 });
 
 test.describe("Addendum A — multi-carrier savings tab", () => {
-  test.beforeEach(async ({ page }) => { await login(page); });
+  test.beforeEach(async ({ page }) => {
+    await login(page);
+  });
   test("select carriers, live preview, professional calculation, scenario save", async ({ page }) => {
     await page.goto("/savings");
     await expect(page.getByRole("heading", { name: /Multi-Carrier/i })).toBeVisible();
@@ -90,7 +92,9 @@ test.describe("Addendum A — multi-carrier savings tab", () => {
 });
 
 test.describe("Addendum B — Levelized Costs tab", () => {
-  test.beforeEach(async ({ page }) => { await login(page); });
+  test.beforeEach(async ({ page }) => {
+    await login(page);
+  });
   test("metric selector, live preview, chaining context, save scenario, export", async ({ page }) => {
     await page.goto("/levelized");
     await expect(page.getByRole("heading", { name: /Levelized Costs/ })).toBeVisible();

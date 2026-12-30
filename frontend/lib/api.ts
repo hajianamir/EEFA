@@ -36,7 +36,7 @@ async function toApiError(r: Response): Promise<ApiError> {
   const err = j?.error;
   if (err && typeof err.message === "string") {
     const fields: ApiError["fieldErrors"] = Array.isArray(err.field_errors) ? err.field_errors : [];
-    const suffix = fields.length ? ` (${fields.map(f => `${f.loc}: ${f.msg}`).join("; ")})` : "";
+    const suffix = fields.length ? ` (${fields.map((f) => `${f.loc}: ${f.msg}`).join("; ")})` : "";
     return new ApiError(`${err.message}${suffix}`, r.status, fields, err.request_id);
   }
   const d = j?.detail;

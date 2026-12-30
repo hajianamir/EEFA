@@ -23,7 +23,7 @@ type LoginForm = z.infer<typeof loginSchema>;
     switcher. Dev seed accounts are listed for local evaluation only. */
 export default function LoginPage() {
   const router = useRouter();
-  const setAuth = useStore(s => s.setAuth);
+  const setAuth = useStore((s) => s.setAuth);
   const [serverError, setServerError] = useState("");
   const {
     register,
@@ -52,14 +52,17 @@ export default function LoginPage() {
           </span>
           <CardTitle className="text-2xl">EEFA sign-in</CardTitle>
           <CardDescription>
-            Energy Economy &amp; Financial Analysis — sign in with your assigned account.
-            Your role (analyst, reviewer, manager, admin) is granted by the server token.
+            Energy Economy &amp; Financial Analysis — sign in with your assigned account. Your role (analyst, reviewer, manager, admin) is granted by the server
+            token.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
             {serverError && (
-              <p role="alert" className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+              <p
+                role="alert"
+                className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive"
+              >
                 <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <span>{serverError}</span>
               </p>
@@ -75,7 +78,9 @@ export default function LoginPage() {
                 {...register("username")}
               />
               {errors.username && (
-                <p id="username-error" role="alert" className="text-sm text-destructive">{errors.username.message}</p>
+                <p id="username-error" role="alert" className="text-sm text-destructive">
+                  {errors.username.message}
+                </p>
               )}
             </div>
             <div className="space-y-2">
@@ -89,7 +94,9 @@ export default function LoginPage() {
                 {...register("password")}
               />
               {errors.password && (
-                <p id="password-error" role="alert" className="text-sm text-destructive">{errors.password.message}</p>
+                <p id="password-error" role="alert" className="text-sm text-destructive">
+                  {errors.password.message}
+                </p>
               )}
             </div>
             <Button type="submit" className="w-full" disabled={isSubmitting}>
@@ -101,8 +108,8 @@ export default function LoginPage() {
             <p className="pt-2 text-sm text-muted-foreground">
               On a fresh local install the backend seeds four dev accounts (password = role + 123):
               <strong className="text-foreground"> analyst</strong>, <strong className="text-foreground">reviewer</strong>,{" "}
-              <strong className="text-foreground">manager</strong>, <strong className="text-foreground">admin</strong>.
-              Change these via <code>EEFA_SEED_&lt;ROLE&gt;_PASSWORD</code> before any shared deployment.
+              <strong className="text-foreground">manager</strong>, <strong className="text-foreground">admin</strong>. Change these via{" "}
+              <code>EEFA_SEED_&lt;ROLE&gt;_PASSWORD</code> before any shared deployment.
             </p>
           </details>
         </CardContent>

@@ -10,11 +10,13 @@ export default defineConfig([
   ...nextTs,
   globalIgnores([".next/**", "out/**", "node_modules/**", "next-env.d.ts", "playwright-report/**", "test-results/**"]),
   { linterOptions: { reportUnusedDisableDirectives: "warn" } },
-  { rules: {
+  {
+    rules: {
       // API-boundary debt (docs/DEFECTS.md F9): ~140 explicit `any` where the
       // frontend mirrors loosely-typed backend JSON. Backend strict schemas
       // (Phase B) are the runtime contract; keep findings visible as warnings
       // instead of blocking on a full API-surface typing refactor.
       "@typescript-eslint/no-explicit-any": "warn",
-  } },
+    },
+  },
 ]);

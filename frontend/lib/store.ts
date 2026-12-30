@@ -48,15 +48,19 @@ export const useStore = create<EefaState>((set, get) => ({
   setAuth: (token, user) => {
     try {
       window.localStorage.setItem(TOKEN_KEY, token);
-    } catch { /* private mode: keep in-memory only */ }
+    } catch {
+      /* private mode: keep in-memory only */
+    }
     set({ token, user });
   },
   clearAuth: () => {
     try {
       window.localStorage.removeItem(TOKEN_KEY);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     set({ token: null, user: null });
   },
   setProject: (id, name) => set({ projectId: id, projectName: name }),
-  toggleDark: () => set(s => ({ dark: !s.dark })),
+  toggleDark: () => set((s) => ({ dark: !s.dark })),
 }));

@@ -306,6 +306,7 @@ def main() -> int:
     gate("D32 npm typecheck (tsc --noEmit)", ["npm", "run", "typecheck"], cwd=FRONTEND, timeout=600)
     gate("Phase C npm lint (eslint, 0 errors)", ["npm", "run", "lint"], cwd=FRONTEND, timeout=900)
     gate("Phase C npm unit tests (vitest)", ["npm", "run", "test:unit"], cwd=FRONTEND, timeout=900)
+    gate("Phase C prettier format check", ["npm", "run", "format:check"], cwd=FRONTEND, timeout=600)
     r = run(["npm", "audit", "--json"], cwd=FRONTEND, timeout=600)
     try:
         total = json.loads(r.stdout)["metadata"]["vulnerabilities"]["total"]
