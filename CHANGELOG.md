@@ -86,7 +86,7 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
   deleted dead modules/schemas.py shim and modules/_template.py.
 - **F6**: coverage tests added; finance/valuation/carbon/risk/carriers packages
   meet ≥85% lines / ≥75% branches. Suite 153 passed.
-- Evidence: docs/milestones/phase-A.md.
+- Evidence: docs/milestones/phase-A.md. Commit `f1326b0`.
 
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 
