@@ -1,0 +1,10 @@
+EEFA Phase A self-correction loop (local subset of spec Section 7; full CI/coverage/security loop is Phase D)
+2026-12-30 Phase A iteration 1: pytest backend/tests -q -> 71 passed (legacy suite against rewritten engine)
+2026-12-30 Phase A: found+fixed deferred-grant double-decrement (balance break with grants/ITC), NPV overflow on monthly series (subnormal discount factors), interest-path indexing in sculpting tax estimate, asset-sale disposal accounting, measure-asset PPE book entry, sensitivity validation order
+2026-12-30 Phase A: pytest backend/tests/test_phase_a.py -> 42 passed (D1-D15 regressions)
+2026-12-30 Phase A: ruff check --select F,E9 on Phase-A modules -> All checks passed (after dead-code removal)
+2026-12-30 Phase A: npm --prefix frontend run build -> Compiled successfully
+2026-12-30 Phase A: full suite -> 113 passed (71 legacy + 42 Phase-A)
+2026-12-30 Phase A: live smoke -> sculpted min DSCR 1.3000, balance max 0.0, screening/heuristic labels present, carbon guard 422, typo key 422 (after handler), levelized regression count 6
+Pending (Phase D): mypy strict, bandit, pip-audit, npm audit, Playwright+axe execution, coverage gates, scripts/check_compliance.py
+2026-12-30 Phase B: full suite -> 129 passed (113 + 16 Phase-B); ruff F/E9 clean (facade F401 per-file-ignored); lint-imports 4/4 KEPT; coverage 84% (>70 gate); alembic upgrade head smoke ok; live smoke -> health v1.4.0, 401 unauthenticated, role-header spoof 403, outbox worker drains pending

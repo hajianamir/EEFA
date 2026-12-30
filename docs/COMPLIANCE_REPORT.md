@@ -72,6 +72,21 @@ except the carbon registry and valuation reference constants. The bankable-LCOE
 reference test asserts the OECD-NEA/EPRI published *range* (56–87), not the
 median point, because country submissions/discount conventions differ.
 
+## Phase B — backend hardening (D16–D22) — 2026-12-30, v1.4.0
+
+| ID | Fix | Evidence |
+|---|---|---|
+| D16 | Real modular packages: `app/core/` (config/models/db/security/logging/errors), `app/repositories.py`, `app/outbox.py`, `app/cli.py`; import-linter layering contracts | `lint-imports` 4 KEPT (`backend/.importlinter`) |
+| D17 | Outbox dispatcher thread: idempotent delivery (`processed_events`), backoff retries, dead-letter after max attempts, health lag/dead metrics, declared subscribers | `test_outbox_dispatcher_publishes_idempotently`, `test_outbox_dead_letter_after_max_attempts` |
+| D18 | SQLAlchemy 2.x + Alembic; PostgreSQL primary, SQLite fallback (WAL/FK); single-transaction writes; redacted DB URL in health | `test_alembic_upgrade_head_creates_schema` |
+| D19 | JWT (HS256) + PBKDF2 + RBAC from verified claims only; role headers ignored; seeded users with env passwords; audit actor = token user | `test_unauthenticated_requests_rejected`, `test_role_header_spoofing_ignored`, `test_manager_token_can_approve` |
+| D20 | Unified error envelope `{error:{code,message,field_errors,request_id}, detail}` | `test_error_envelope_shape`, `test_validation_envelope_422` |
+| D21 | Structured JSON logging + `X-Request-ID` mint/echo | `test_request_id_echoed`; live logs |
+| D22 | Single version truth (`backend/pyproject.toml` = 1.4.0; frontend mirrors); Typer CLI (`db upgrade/seed`, `user create`, `outbox stats/dispatch`, `version`) | `test_cli_version_matches_pyproject` |
+
+Suite: **129 passed** (113 + 16 Phase-B); ruff F/E9 clean; coverage 84%.
+Details: `docs/milestones/phase-b-backend-hardening.md`.
+
 ## Requirement mapping (brief §12)
 
 | # | Criterion | Status | Evidence / deviation |
@@ -83,13 +98,13 @@ median point, because country submissions/discount conventions differ.
 | 5 | Reporting DOCX/PDF/XLSX/HTML + narrative + audit | **Pass** | Report endpoints for all 4 formats (XLSX exercised in tests), driver narrative function, outbox/audit rows per generation. |
 | 6 | Help Center + USER_MANUAL.pdf | **Pass** | Searchable Help Center (11 articles, formulas, standards, examples, limitations, glossary); docs/USER_MANUAL.pdf generated. |
 | 7 | WCAG 2.2 AA / EN 301 549 | **Partial** | Implemented: labels+hints, aria-describedby errors, focus-visible, 40px targets, table scope/caption, chart text alternatives, consistent (?) help (3.2.6), skip link. axe-core E2E spec provided (`frontend/tests/e2e.spec.ts`) but not executed in sandbox (no browser) — run in CI with Playwright to close. |
-| 8 | Full suite passes, loop converged | **Pass (backend)** | 113/113 pytest; frontend build pass (24 routes); live smoke pass incl. /api/v1 carriers & savings. Playwright E2E pending CI (see #7). |
+| 8 | Full suite passes, loop converged | **Pass (backend)** | 129/129 pytest (Phase B: JWT/RBAC, outbox dispatcher+dead-letter, Alembic, error envelope, CLI); ruff F/E9 clean; import-linter 4/4 KEPT; coverage 84%. Frontend rebuild (Phase C) and Playwright E2E pending (see #7). |
 | 9 | Entirely English | **Pass** | UI, reports, help, logs, docs in English. |
 | 10 | Extensibility | **Pass** | CONTRIBUTING.md + `backend/app/modules/_template.py` + technology registry (no core edits to add a technology). |
 
 ## Known deviations (documented decisions, brief §13)
 
-1. **Database**: SQLite default (repository layer), PostgreSQL swap via `EEFA_DB` — §4.4 fallback path, logged by start.bat.
-2. **Auth**: role header (`x-user-role`: analyst/reviewer/manager) instead of Clerk/Auth.js — appropriate for a single-machine Windows app; approval workflow enforced server-side.
+1. **Database**: PostgreSQL primary via `EEFA_DB` (SQLAlchemy/Alembic, Phase B); SQLite is the §4.4 fallback (WAL + FK enforcement), surfaced in `/api/v1/health`.
+2. **Auth**: JWT Bearer tokens + server-side RBAC (analyst/reviewer/manager/admin) since Phase B (v1.4.0) — `X-User-Role` headers carry no authority. Dev seed passwords/JWT fallback secret are local-only with loud warnings; production sets `EEFA_JWT_SECRET` + `EEFA_SEED_*_PASSWORD` (see `backend/.env.example`).
 3. **CBDC/carbon**: simulation with hash-chained ledger (no real chain/registry) — labelled in UI, manual and here.
 4. **Heavy libraries** (PyPSA, Sienna, Prophet, web3.py…): extension points with correct fallback algorithms shipped; justification in STANDARDS.md (brief §2 allows "or justify alternatives").

@@ -66,3 +66,11 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - Risk: validated sensitivity + two-way/driver analysis; Monte Carlo with copula correlation, histogram counts, VaR/CVaR conventions, NPV/IRR/LCOE/min-DSCR distributions, convergence diagnostics, lognormal guard.
 - Carbon: versioned YAML methodology registry validated by JSON Schema; `direct_measurement` must be explicit for removals; methodology-specific buffer/uncertainty caps with warnings; CBDC settlement state machine with escrow, atomic DvP and reconciliation (simulation-labeled).
 - Tests: +42 Phase-A regressions; suite 113 passed. Milestone: `docs/milestones/phase-a-financial-core.md` (paused for approval before Phase B).
+
+## 1.4.0 — 2026-12-30 (Phase B: backend hardening, D16–D22)
+- Modular backend: `app/core/` layer (settings via pydantic-settings, SQLAlchemy models, engine/session management, JWT/PBKDF2 security, JSON logging, error envelope), `app/repositories.py` (all persistence, secret redaction, single-transaction writes), `app/outbox.py` (real dispatcher: idempotent delivery, backoff, dead-letter), `app/cli.py` (Typer: db upgrade/seed, user create, outbox stats/dispatch, version).
+- Persistence: SQLAlchemy 2.x + Alembic initial migration; PostgreSQL primary (`EEFA_DB`), SQLite fallback with WAL/FK; FK CASCADE + indexes on created_at/status/actor/entity.
+- Auth: `POST /api/v1/auth/login` (HS256 JWT, PBKDF2 hashes); AuthMiddleware guards all `/api/*`; RBAC from verified claims only — role headers ignored (`X-User-Role` spoofing tested 403); seeded analyst/reviewer/manager/admin users.
+- API: unified error envelope with codes/field_errors/request_id (+ legacy `detail` mirror); `/api/v1` aliases (health/ready/auth/projects/audit/outbox); `X-Request-ID` echo; structured JSON logs.
+- Single version truth: `backend/pyproject.toml` 1.4.0 feeds FastAPI/health/CLI; frontend package.json mirrors.
+- Tests: +16 Phase-B (auth, envelope, dispatcher, dead-letter, redaction, Alembic smoke, CLI version); legacy API tests migrated to real JWT logins. Suite 129 passed; ruff clean; import-linter 4/4 KEPT; coverage 84%. Milestone: `docs/milestones/phase-b-backend-hardening.md`.

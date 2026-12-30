@@ -256,7 +256,10 @@ def test_lcoex_reference_sensitivity():
 def client():
     from fastapi.testclient import TestClient
     from app.main import app
-    return TestClient(app)
+    cl = TestClient(app)
+    tok = cl.post("/api/v1/auth/login", json={"username": "analyst", "password": "analyst123"}).json()["access_token"]
+    cl.headers["Authorization"] = f"Bearer {tok}"
+    return cl
 
 def test_api_emits_levelized_events(client):
     r = client.post("/api/v1/levelized/lcoh_h2/calculate", json={"values": ALK})

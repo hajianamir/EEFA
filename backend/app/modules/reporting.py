@@ -2,7 +2,6 @@
 Public API is importable from app.modules.reporting; cross-module calls use public functions only.
 """
 from __future__ import annotations
-from typing import Any
 
 def driver_narrative(base_result, sens_result) -> list[str]:
     """Plain-English driver analysis for reports (Section 6.3)."""

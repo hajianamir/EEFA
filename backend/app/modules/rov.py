@@ -2,7 +2,6 @@
 Public API is importable from app.modules.rov; cross-module calls use public functions only.
 """
 from __future__ import annotations
-from typing import Any
 from .finance import npv
 
 def rov_tree(node, discount_rate=0.07, static_npv=None):
@@ -19,10 +18,10 @@ def rov_tree(node, discount_rate=0.07, static_npv=None):
             v = sum(float(c.get("probability",0))/total_p * ev(c["node"], depth+1)[0] / (1+discount_rate)**depth if False else float(c.get("probability",0))/total_p * ev(c["node"], depth+1)[0] for c in children)
             return v, nd.get("name","chance")
         if t == "decision":
-            best, best_name, best_child = -float("inf"), None, None
+            best, best_name, _best_child = -float("inf"), None, None
             for c in children:
                 v, _ = ev(c["node"], depth+1)
-                if v > best: best, best_name, best_child = v, c.get("name") or c["node"].get("name"), c
+                if v > best: best, best_name, _best_child = v, c.get("name") or c["node"].get("name"), c
             return best, best_name
         raise ValueError(f"Unknown node type {t}")
     value, choice = ev(node, 0)

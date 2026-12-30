@@ -1,55 +1,73 @@
 """EEFA FastAPI application: API routes -> services (engine) -> repository (SQLite/Postgres-ready)."""
 from __future__ import annotations
-import copy, json, os, sqlite3, uuid
+import json, uuid
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse, FileResponse
+from fastapi.responses import StreamingResponse, FileResponse
 from pydantic import BaseModel, Field
 
 from . import engine as eng
+from . import repositories
+from .core import security
+from .core.config import get_settings
+from .core.db import init_db
+from .core.errors import register_error_handlers
+from .core.logging import RequestIdMiddleware, configure_logging
+from .outbox import start_outbox_worker, stop_outbox_worker
 
 ROOT = Path(__file__).resolve().parent.parent
-DB_PATH = Path(os.environ.get("EEFA_DB", ROOT / "eefa.db"))
 REPORTS_DIR = ROOT / "reports"; REPORTS_DIR.mkdir(exist_ok=True)
+settings = get_settings()
+configure_logging(settings.log_level)
+if not settings.jwt_secret:
+    import logging as _logging
+    _logging.getLogger("eefa.security").warning(
+        "EEFA_JWT_SECRET is not set: using the documented local-dev fallback secret. "
+        "Set EEFA_JWT_SECRET in any shared deployment (see .env.example).")
 
-app = FastAPI(title="Energy Economy & Financial Analysis (EEFA)", version="1.0.0",
-              description="LCOE/VALCOE and comprehensive techno-economic analysis. See /docs and docs/STANDARDS.md.")
 
-# Phase-A (D10/D11): calculation validation errors are client errors (422)
-# with a clear English message, never a bare 500.  (Full error envelope with
-# request IDs arrives with the Phase-B API hardening.)
-@app.exception_handler(ValueError)
-async def _value_error_handler(request, exc):
-    return JSONResponse(status_code=422, content={"detail": str(exc)})
+@asynccontextmanager
+async def lifespan(_app):
+    init_db()
+    if settings.outbox_worker:
+        start_outbox_worker()
+    yield
+    stop_outbox_worker()
 
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+app = FastAPI(title="Energy Economy & Financial Analysis (EEFA)", version=settings.version,
+              description="LCOE/VALCOE and comprehensive techno-economic analysis. See /docs and docs/STANDARDS.md.",
+              lifespan=lifespan)
+register_error_handlers(app)
+# Middleware (innermost first): Auth -> RequestId -> CORS (outermost).
+app.add_middleware(security.AuthMiddleware)
+app.add_middleware(RequestIdMiddleware)
+app.add_middleware(CORSMiddleware, allow_origins=settings.cors_origins_list,
+                   allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
 
 # ---------------------------------------------------------------- repository
-def db() -> sqlite3.Connection:
-    c = sqlite3.connect(DB_PATH); c.row_factory = sqlite3.Row
-    c.execute("CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, name TEXT, payload TEXT, created_at TEXT, updated_at TEXT, status TEXT, approved_by TEXT)")
-    c.execute("CREATE TABLE IF NOT EXISTS scenarios(id TEXT PRIMARY KEY, project_id TEXT, name TEXT, payload TEXT, created_at TEXT)")
-    c.execute("CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY, event_type TEXT, payload TEXT, created_at TEXT, published INTEGER DEFAULT 0)")
-    c.execute("CREATE TABLE IF NOT EXISTS audit(id TEXT PRIMARY KEY, actor TEXT, action TEXT, entity TEXT, before TEXT, after TEXT, created_at TEXT)")
-    return c
-
+# Phase-B: SQLAlchemy repositories (app.repositories) + JWT RBAC. The legacy
+# db()/emit()/require_role signatures are kept as thin wrappers; the X-Role
+# header no longer carries any authority (see app.core.security).
 def emit(event_type: str, payload: dict, actor: str, action: str, entity: str, before=None):
-    """Outbox event + audit row written in the same transaction (Section 4.3)."""
-    now = datetime.now(timezone.utc).isoformat()
-    with db() as c:
-        c.execute("INSERT INTO outbox VALUES(?,?,?,?,0)", (str(uuid.uuid4()), event_type, json.dumps(payload), now))
-        c.execute("INSERT INTO audit VALUES(?,?,?,?,?,?,?)", (str(uuid.uuid4()), actor, action, entity,
-                    json.dumps(before), json.dumps(payload), now))
+    return repositories.emit(event_type, payload, actor, action, entity, before=before)
+
 
 def require_role(role: str | None, allowed: list[str]):
-    r = (role or "analyst").lower()
-    if r not in ("analyst", "reviewer", "manager"): raise HTTPException(403, f"Unknown role '{r}'. Use analyst, reviewer or manager.")
-    if r not in allowed: raise HTTPException(403, f"Role '{r}' may not perform this action; requires one of {allowed}.")
-    return r
+    return security.require_role(role, allowed)
+
+
+def _actor_name(header_actor: str = "analyst") -> str:
+    """Audit actor from the verified JWT (Phase B, D19); header only as a
+    display fallback for unauthenticated contexts (never for authority)."""
+    user = security.get_current_user()
+    return user["username"] if user else (header_actor or "system")
+
 
 class ProjectIn(BaseModel):
     name: str = Field(..., min_length=1)
@@ -59,14 +77,52 @@ class CalcIn(BaseModel):
     payload: dict[str, Any] = {}
 
 @app.get("/api/health")
-def health(): return {"status": "ok", "service": "EEFA", "assumption_version": eng.ASSUMPTION_VERSION,
-                      "database": str(DB_PATH), "time": datetime.now(timezone.utc).isoformat()}
+@app.get("/api/v1/health")
+def health():
+    from .repositories import outbox_stats
+    return {"status": "ok", "service": "EEFA", "version": settings.version,
+            "assumption_version": eng.ASSUMPTION_VERSION,
+            "database": settings.database_display, "outbox": outbox_stats(),
+            "time": datetime.now(timezone.utc).isoformat()}
+
+
+@app.get("/api/ready")
+@app.get("/api/v1/ready")
+def ready():
+    from sqlalchemy import text
+    from .core.db import get_engine
+    try:
+        with get_engine().connect() as c:
+            c.execute(text("SELECT 1"))
+        return {"ready": True, "version": settings.version}
+    except Exception as ex:
+        raise HTTPException(503, f"Database not ready: {ex}")
+
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/api/v1/auth/login")
+@app.post("/api/auth/login")
+def login(body: LoginIn):
+    user = repositories.authenticate(body.username, body.password)
+    if user is None:
+        raise HTTPException(401, "Invalid username or password")
+    return {"access_token": security.create_access_token(user["username"], user["role"]),
+            "token_type": "bearer", "user": user}
+
+
+@app.get("/api/v1/me")
+@app.get("/api/me")
+def me():
+    return security.get_current_user()
 
 @app.get("/api/modules")
 def modules_registry():
     """Sec 10 registry: one entry per Section-5 module package."""
-    from .modules import MODULES, assumptions, valuation, finance, savings, carbon, risk, rov, environmental, operations, climate, decision, connectors, reporting
-    pkgs = {k: v for k, v in list(globals().items())}
+    from .modules import MODULES
     out = []
     for key, meta in MODULES.items():
         out.append({**meta, "package": f"app.modules.{key}"})
@@ -142,7 +198,6 @@ def api_mc(body: CalcIn):
 @app.get("/api/monte-carlo/stream")
 def mc_stream(n: int = 500, seed: int = 42):
     """SSE live progress while Monte Carlo runs in chunks."""
-    import random as _r
     def gen():
         yield 'event: progress\ndata: {"pct": 0, "stage": "starting"}\n\n'
         inp = {"technology": "solar_pv", "capacity_kw": 10000, "electricity_price_usd_mwh": 70, "discount_rate": 0.07}
@@ -194,22 +249,19 @@ def api_narrative(body: CalcIn):
 
 # ---------------------------------------------------------------- projects / scenarios / governance
 @app.post("/api/projects", status_code=201)
+@app.post("/api/v1/projects", status_code=201)
 def create_project(body: ProjectIn, x_user_role: str | None = Header(None), x_actor: str = Header("analyst")):
-    role = require_role(x_user_role, ["analyst", "manager"])
-    pid = str(uuid.uuid4()); now = datetime.now(timezone.utc).isoformat()
-    payload = {"name": body.name, "inputs": body.inputs}
+    require_role(x_user_role, ["analyst", "manager"])
+    actor = _actor_name(x_actor)
     result = eng.build_cashflow(body.inputs) if body.inputs.get("technology") else None
-    with db() as c:
-        c.execute("INSERT INTO projects VALUES(?,?,?,?,?,?,NULL)", (pid, body.name, json.dumps(payload), now, now, "draft"))
-        c.execute("INSERT INTO scenarios VALUES(?,?,?,?,?)", (str(uuid.uuid4()), pid, "Base case", json.dumps(body.inputs), now))
-    emit("project.created", {"project_id": pid, "name": body.name}, x_actor, "create_project", pid)
+    pid = repositories.create_project(body.name, body.inputs, actor)
     return {"id": pid, "name": body.name, "inputs": body.inputs, "indicators": result["indicators"] if result else None}
 
 @app.get("/api/projects")
+@app.get("/api/v1/projects")
 def list_projects():
-    with db() as c: rows = c.execute("SELECT * FROM projects ORDER BY created_at DESC").fetchall()
     out = []
-    for r in rows:
+    for r in repositories.list_projects():
         p = json.loads(r["payload"]); ind = None
         try: ind = eng.build_cashflow(p["inputs"])["indicators"] if p["inputs"].get("technology") else None
         except Exception: ind = None
@@ -217,20 +269,18 @@ def list_projects():
     return {"projects": out}
 
 @app.post("/api/projects/{pid}/scenarios", status_code=201)
+@app.post("/api/v1/projects/{pid}/scenarios", status_code=201)
 def add_scenario(pid: str, body: ProjectIn, x_user_role: str | None = Header(None), x_actor: str = Header("analyst")):
     require_role(x_user_role, ["analyst", "manager"])
-    with db() as c:
-        row = c.execute("SELECT payload FROM projects WHERE id=?", (pid,)).fetchone()
-        if not row: raise HTTPException(404, "Project not found")
-        sid = str(uuid.uuid4()); now = datetime.now(timezone.utc).isoformat()
-        c.execute("INSERT INTO scenarios VALUES(?,?,?,?,?)", (sid, pid, body.name, json.dumps(body.inputs), now))
-    emit("scenario.created", {"project_id": pid, "scenario": body.name}, x_actor, "add_scenario", pid)
+    sid = repositories.add_scenario(pid, body.name, body.inputs, _actor_name(x_actor))
+    if sid is None: raise HTTPException(404, "Project not found")
     ind = eng.build_cashflow(body.inputs)["indicators"] if body.inputs.get("technology") else None
     return {"id": sid, "project_id": pid, "name": body.name, "indicators": ind}
 
 @app.get("/api/projects/{pid}/compare")
+@app.get("/api/v1/projects/{pid}/compare")
 def compare(pid: str):
-    with db() as c: rows = c.execute("SELECT * FROM scenarios WHERE project_id=? ORDER BY created_at", (pid,)).fetchall()
+    rows = repositories.list_scenarios(pid)
     if not rows: raise HTTPException(404, "Project or scenarios not found")
     out = []
     for r in rows:
@@ -240,23 +290,25 @@ def compare(pid: str):
     return {"project_id": pid, "scenarios": out}
 
 @app.post("/api/projects/{pid}/approve")
+@app.post("/api/v1/projects/{pid}/approve")
 def approve(pid: str, x_user_role: str | None = Header(None), x_actor: str = Header("manager")):
     require_role(x_user_role, ["manager"])
-    with db() as c:
-        cur = c.execute("UPDATE projects SET status='approved', approved_by=? WHERE id=?", (x_actor, pid))
-        if cur.rowcount == 0: raise HTTPException(404, "Project not found")
-    emit("project.approved", {"project_id": pid}, x_actor, "approve_project", pid)
-    return {"id": pid, "status": "approved", "approved_by": x_actor}
+    actor = _actor_name(x_actor)
+    if not repositories.approve_project(pid, actor): raise HTTPException(404, "Project not found")
+    return {"id": pid, "status": "approved", "approved_by": actor}
 
 @app.get("/api/audit")
+@app.get("/api/v1/audit")
 def audit(limit: int = 100):
-    with db() as c: rows = c.execute("SELECT * FROM audit ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
-    return {"audit": [dict(r) for r in rows]}
+    rows = repositories.list_audit(limit)
+    for r in rows:  # keep legacy key names (before_json/after_json) alongside parsed values
+        r["before_json"] = r.pop("before"); r["after_json"] = r.pop("after")
+    return {"audit": rows}
 
 @app.get("/api/outbox")
+@app.get("/api/v1/outbox")
 def outbox(limit: int = 100):
-    with db() as c: rows = c.execute("SELECT * FROM outbox ORDER BY created_at DESC LIMIT ?", (limit,)).fetchall()
-    return {"outbox": [dict(r) for r in rows]}
+    return {"outbox": repositories.list_outbox(limit)}
 
 # ---------------------------------------------------------------- reports
 def _report_rows(project: dict):
@@ -415,12 +467,13 @@ def generate_report(project: dict, fmt: str) -> Path:
     raise HTTPException(400, "format must be html, xlsx, docx or pdf")
 
 @app.post("/api/projects/{pid}/report")
+@app.post("/api/v1/projects/{pid}/report")
 def report(pid: str, fmt: str = "html", x_user_role: str | None = Header(None), x_actor: str = Header("analyst")):
     require_role(x_user_role, ["analyst", "reviewer", "manager"])
-    with db() as c: row = c.execute("SELECT payload FROM projects WHERE id=?", (pid,)).fetchone()
-    if not row: raise HTTPException(404, "Project not found")
-    project = json.loads(row["payload"]); path = generate_report(project, fmt)
-    emit("report.generated", {"project_id": pid, "format": fmt, "file": path.name}, x_actor, "generate_report", pid)
+    proj = repositories.get_project(pid)
+    if proj is None: raise HTTPException(404, "Project not found")
+    path = generate_report(proj["payload"], fmt)
+    emit("report.generated", {"project_id": pid, "format": fmt, "file": path.name}, _actor_name(x_actor), "generate_report", pid)
     return FileResponse(path, filename=path.name)
 
 # ------------------------------------------------- carriers & savings (Addendum A)
@@ -502,29 +555,26 @@ def v1_save_as_scenario(body: SaveScenarioIn, x_actor: str = Header("analyst")):
         agg = _aggregate_savings(body.items, carbon_price_usd_t=body.carbon_price_usd_t)
     except KeyError as ex: raise HTTPException(400, str(ex))
     except ValueError as ex: raise HTTPException(422, str(ex))
-    now = datetime.now(timezone.utc).isoformat(); sid = str(uuid.uuid4())
-    with db() as c:
-        pid = body.project_id
-        if pid:
-            row = c.execute("SELECT id FROM projects WHERE id=?", (pid,)).fetchone()
-            if not row: raise HTTPException(404, "Project not found")
-        else:
-            pid = str(uuid.uuid4())
-            c.execute("INSERT INTO projects VALUES(?,?,?,?,?,?,?)", (pid, body.name + " (carriers)", json.dumps({"inputs": body.base_inputs}), now, now, "draft", None))
-        payload = {"kind": "carrier_savings", "items": body.items, "carbon_price_usd_t": body.carbon_price_usd_t, "base_inputs": body.base_inputs}
-        c.execute("INSERT INTO scenarios VALUES(?,?,?,?,?)", (sid, pid, body.name, json.dumps(payload), now))
-    emit("savings.completed", {"scope": "save-as-scenario", "scenario_id": sid, "project_id": pid,
-                               "year1_savings_usd": agg["totals"]["year1_savings_usd"], "warnings": agg["warnings"]},
-         x_actor, "savings_save_as_scenario", sid)
-    emit("scenario.created", {"project_id": pid, "scenario": body.name, "kind": "carrier_savings"}, x_actor, "add_scenario", pid)
+    sid = str(uuid.uuid4()); actor = _actor_name(x_actor)
+    payload = {"kind": "carrier_savings", "items": body.items, "carbon_price_usd_t": body.carbon_price_usd_t, "base_inputs": body.base_inputs}
+    try:
+        pid, sid = repositories.create_scenario_with_project(
+            body.project_id, body.name + " (carriers)", {"inputs": body.base_inputs},
+            body.name, payload, actor,
+            events=[("savings.completed", {"scope": "save-as-scenario", "scenario_id": sid, "project_id": body.project_id,
+                                           "year1_savings_usd": agg["totals"]["year1_savings_usd"], "warnings": agg["warnings"]},
+                     "savings_save_as_scenario", sid),
+                    ("scenario.created", {"scenario": body.name, "kind": "carrier_savings"}, "add_scenario", "carrier_savings")],
+            scenario_id=sid)
+    except LookupError:
+        raise HTTPException(404, "Project not found")
     return {"scenario_id": sid, "project_id": pid, "name": body.name, "aggregate": agg}
 
 @app.get("/api/v1/savings/{scenario_id}")
 def v1_get_savings_scenario(scenario_id: str):
-    with db() as c:
-        row = c.execute("SELECT * FROM scenarios WHERE id=?", (scenario_id,)).fetchone()
+    row = repositories.get_scenario(scenario_id)
     if not row: raise HTTPException(404, "Savings scenario not found")
-    payload = json.loads(row["payload"])
+    payload = row["payload"]
     if payload.get("kind") != "carrier_savings":
         raise HTTPException(404, "Scenario is not a carrier-savings scenario")
     agg = _aggregate_savings(payload.get("items") or [], carbon_price_usd_t=float(payload.get("carbon_price_usd_t", 50.0)))
@@ -668,10 +718,9 @@ def v1_lcoex_from_upstream(body: LCOExUpstreamIn, x_actor: str = Header("analyst
     lcoex_in = body.lcoex_in_usd_per_kwh_ex
     chained_from = "direct_input"
     if lcoex_in is None and body.scenario_id:
-        with db() as c:
-            row = c.execute("SELECT payload FROM scenarios WHERE id=?", (body.scenario_id,)).fetchone()
+        row = repositories.get_scenario(body.scenario_id)
         if not row: raise HTTPException(404, "Upstream levelized scenario not found")
-        payload = json.loads(row["payload"])
+        payload = row["payload"]
         if payload.get("kind") != "levelized": raise HTTPException(404, "Scenario is not a levelized-cost scenario")
         stored = payload.get("result") or {}
         f_e = stored.get("exergy_factor")
@@ -694,7 +743,6 @@ def v1_lcoex_from_upstream(body: LCOExUpstreamIn, x_actor: str = Header("analyst
 @app.post("/api/v1/levelized/save-as-scenario", status_code=201)
 def v1_levelized_save(body: LevelizedSaveIn, x_actor: str = Header("analyst")):
     result = _run_metric(body.metric_id, body.values, True, x_actor, scope="save_as_scenario")
-    now = datetime.now(timezone.utc).isoformat(); sid = str(uuid.uuid4())
     base_inputs = dict(body.base_inputs or {})
     # Finance integration: saved levelized result becomes a carrier_savings line
     # (annual margin = output x (product price - levelized cost)) when the base
@@ -710,19 +758,18 @@ def v1_levelized_save(body: LevelizedSaveIn, x_actor: str = Header("analyst")):
     payload = {"kind": "levelized", "metric_id": body.metric_id, "values": body.values,
                "result": result, "base_inputs": base_inputs,
                "product_price_usd_per_unit": body.product_price_usd_per_unit}
-    with db() as c:
-        c.execute("INSERT INTO scenarios VALUES(?,?,?,?,?)", (sid, "levelized", body.name, json.dumps(payload), now))
-    emit("scenario.created", {"scenario": body.name, "kind": "levelized", "metric_id": body.metric_id},
-         x_actor, "add_scenario", "levelized")
+    sid = repositories.create_standalone_scenario(
+        "levelized", body.name, payload, _actor_name(x_actor),
+        "scenario.created", {"scenario": body.name, "kind": "levelized", "metric_id": body.metric_id},
+        "add_scenario", "levelized")
     return {"scenario_id": sid, "name": body.name, "metric_id": body.metric_id, "result": result,
             "finance_integration": "base_inputs.carrier_savings injected" if base_inputs.get("carrier_savings") else "stored result only (supply base_inputs.technology + product_price_usd_per_unit to inject into Finance cash flow)"}
 
 @app.get("/api/v1/levelized/{scenario_id}")
 def v1_levelized_get(scenario_id: str):
-    with db() as c:
-        row = c.execute("SELECT * FROM scenarios WHERE id=?", (scenario_id,)).fetchone()
+    row = repositories.get_scenario(scenario_id)
     if not row: raise HTTPException(404, "Levelized scenario not found")
-    payload = json.loads(row["payload"])
+    payload = row["payload"]
     if payload.get("kind") != "levelized":
         raise HTTPException(404, "Scenario is not a levelized-cost scenario")
     result = _run_metric(payload["metric_id"], payload.get("values") or {}, False, "analyst")
@@ -735,7 +782,7 @@ def v1_levelized_export(body: LevelizedExportIn, x_actor: str = Header("analyst"
     """XLSX/PDF export of one levelized metric (trace + assumptions & citations)."""
     result = _run_metric(body.metric_id, body.values, True, x_actor, scope="export")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-    metric = _metric_or_400(body.metric_id)
+    _metric_or_400(body.metric_id)  # validate metric_id before export
     if body.format == "xlsx":
         from openpyxl import Workbook
         wb = Workbook(); ws = wb.active; ws.title = "Levelized Result"

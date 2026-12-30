@@ -5,6 +5,16 @@ from fastapi.testclient import TestClient
 from app.main import app
 
 c = TestClient(app)
+
+def _login(username, password):
+    r = c.post("/api/v1/auth/login", json={"username": username, "password": password})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+ANALYST_H = _login("analyst", "analyst123")
+MANAGER_H = _login("manager", "manager123")
+REVIEWER_H = _login("reviewer", "reviewer123")
+c.headers.update(ANALYST_H)  # default identity; role headers below are ignored (D19)
 P = {"technology":"solar_pv","capacity_kw":10000,"electricity_price_usd_mwh":80,"discount_rate":0.07,
      "debt_fraction":0.6,"debt_rate":0.05,"debt_tenor_years":15}
 
@@ -28,7 +38,7 @@ def test_project_report_flow_and_roles():
     comp = c.get(f"/api/projects/{pid}/compare").json()
     assert len(comp["scenarios"]) == 2
     assert c.post(f"/api/projects/{pid}/approve", headers={"x-user-role":"analyst"}).status_code == 403  # manager only
-    assert c.post(f"/api/projects/{pid}/approve", headers={"x-user-role":"manager","x-actor":"boss"}).json()["status"] == "approved"
-    rep = c.post(f"/api/projects/{pid}/report?fmt=xlsx", headers={"x-user-role":"reviewer"})
+    assert c.post(f"/api/projects/{pid}/approve", headers={**MANAGER_H, "x-actor":"boss"}).json()["status"] == "approved"
+    rep = c.post(f"/api/projects/{pid}/report?fmt=xlsx", headers=REVIEWER_H)
     assert rep.status_code == 200 and len(rep.content) > 1000
     assert c.get("/api/audit").json()["audit"]

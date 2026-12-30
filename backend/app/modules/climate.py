@@ -2,7 +2,6 @@
 Public API is importable from app.modules.climate; cross-module calls use public functions only.
 """
 from __future__ import annotations
-from typing import Any
 
 SSP = {
  "SSP1-1.9": dict(warming_2100=1.4, flood_mult=0.9, storm_mult=0.95, heat_mult=0.9, gen_loss_pct=1.0, opex_uplift_pct=1.0),

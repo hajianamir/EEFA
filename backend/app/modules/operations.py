@@ -3,7 +3,6 @@ Public API is importable from app.modules.operations; cross-module calls use pub
 """
 from __future__ import annotations
 import math, random, statistics
-from typing import Any
 
 def _profile(kind, seed=7):
     rng = random.Random(seed); out = []
@@ -31,7 +30,7 @@ def dispatch(technology, capacity_mw, demand_mw=100.0, storage_mwh=0.0, storage_
         elif net < 0:
             d = min(-net, storage_power_mw, soc * eff_d if storage_mwh else 0.0)
             soc -= d / eff_d; discharged += d
-        deficit = max(0.0, dem - gen - d); served += gen - curt if False else min(gen, dem) + d
+        served += min(gen, dem) + d
         gen_tot += gen
         if h < 48: sample.append({"hour": h, "generation_mw": round(gen,3), "demand_mw": round(dem,3), "storage_mwh": round(soc,2), "curtailment_mw": round(max(0.0, net-c),3)})
     return {"annual_generation_mwh": gen_tot, "storage_charged_mwh": charged, "storage_discharged_mwh": discharged,

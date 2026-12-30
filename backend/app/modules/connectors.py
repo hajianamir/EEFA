@@ -2,7 +2,6 @@
 Public API is importable from app.modules.connectors; cross-module calls use public functions only.
 """
 from __future__ import annotations
-from typing import Any
 
 def nasa_power_url(lat, lon, start="20230101", end="20231231", parameters="ALLSKY_SFC_SW_DWN,WS10M,T2M"):
     return f"https://power.larc.nasa.gov/api/temporal/daily/point?parameters={parameters}&community=RE&longitude={lon}&latitude={lat}&start={start}&end={end}&format=JSON"
