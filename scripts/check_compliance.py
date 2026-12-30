@@ -282,13 +282,17 @@ def main() -> int:
 
     if not skip_gates:
         gate("D32 pytest + coverage>=70 (pyproject fail_under)",
-             [PY, "-m", "pytest", "backend/tests", "-q", "--cov=backend/app", "--cov-report=term"])
+             [PY, "-m", "pytest", "backend/tests", "backend/app/modules/finance/tests",
+             "backend/app/modules/valuation/tests", "backend/app/modules/carbon/tests",
+             "backend/app/modules/risk/tests", "-q", "--cov=backend/app", "--cov-report=term"])
         gate("D32 ruff F/E9 clean", [PY, "-m", "ruff", "check", "backend/app", "backend/tests"])
         gate("D32 mypy --strict (core + calculation modules)",
              [PY, "-m", "mypy", "--strict", "app/core", "app/repositories.py", "app/outbox.py", "app/cli.py",
-              "app/engine.py", "app/modules/finance.py", "app/modules/valuation.py", "app/modules/risk.py",
-              "app/modules/carbon.py", "app/modules/schemas.py"], cwd=BACKEND)
-        gate("D32 bandit (0 findings)", [PY, "-m", "bandit", "-r", "app", "-q"], cwd=BACKEND)
+              "app/engine.py", "app/modules/finance", "app/modules/valuation", "app/modules/risk",
+              "app/modules/carbon", "app/modules/savings"], cwd=BACKEND)
+        # -x */tests/*: per-package enforcement tests live inside app/ now; asserts
+        # there are the point of tests (B101), not production-code findings.
+        gate("D32 bandit (0 findings)", [PY, "-m", "bandit", "-r", "app", "-q", "-x", "*/tests/*"], cwd=BACKEND)
         check_pip_audit()
         lint_bin = Path(PY).parent / "lint-imports"
         gate("D32 import-linter contracts KEPT", [str(lint_bin)], cwd=BACKEND,

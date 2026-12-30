@@ -1,38 +1,10 @@
-"""Module: valuation. Core Energy Valuation: LCOE (screening & bankable), VALCOE, Firm LCOE, LCOS.
-
-Phase-A remediation (D6/D7). Honesty rules enforced here:
-
-* ``lcoe`` is the **screening** formula (discounted costs / discounted
-  generation, pre-tax, pre-financing) and is labeled as such everywhere it is
-  returned. It is *indicative*, not bankable.
-* ``lcoe_bankable`` is the post-tax, levered LCOE: the level USD/MWh price
-  (escalating only if an explicit revenue escalation is given) that sets
-  levered equity NPV to zero at the equity discount rate, with corporate tax
-  after interest, a tax-loss carryforward, depreciation, debt service
-  (annuity), decommissioning and salvage. With tax=0, debt=0 and no
-  escalations it reduces exactly to the screening LCOE (tested). Reference
-  band: OECD-NEA/EPRI (2026) *The Costs of Generating Electricity 2025* —
-  large nuclear NOAK overnight cost 5,502 USD/kW, median LCOE 81 USD/MWh
-  (published range 56–87 USD/MWh across submissions/discount-rate cases).
-* ``valcoe`` implements the IEA value-adjustment structure
-  ``VALCOE = LCOE + (E_sys−E_x) + (C_sys−C_x) + (F_sys−F_x)``. Energy and
-  capacity value adjustments are computed from supplied values. The
-  flexibility adjustment is only standards-based when absolute flexibility
-  values (USD/MWh, from a system/dispatch study) are supplied; otherwise the
-  legacy peaking-plant derivation is used and the result is labeled
-  ``indicative_heuristic`` with **no standards claim**.
-* ``firm_lcoe`` either runs a documented simplified firming model
-  (annual-energy balance with storage sized by cycles/duration — not a
-  chronological dispatch optimisation) or, without firming inputs, returns
-  the legacy adder labeled ``indicative_heuristic``.
-* ``lcos`` is the discounted formulation (PV of costs / PV of discharged
-  energy) including degradation, a replacement battery at a chosen year and
-  augmentation O&M. With degradation=0 and no replacement it reduces to the
-  previous annuity expression (tested via cycle monotonicity + identity).
+"""Valuation formulas (Phase-A enforcement split, N5/D16): screening &
+bankable LCOE, IEA VALCOE, firm LCOE, LCOS. Technology-facing service
+entry point lives in service.py; input contracts in schemas.py.
 """
 from __future__ import annotations
 from typing import Any
-from .assumptions import tech
+
 
 OECD_NEA_EPRI_2025 = {
     "title": "OECD-NEA/EPRI, The Costs of Generating Electricity 2025 (10th edition)",
@@ -80,6 +52,11 @@ def _validate_common(capex_kw: Any, cf: Any, life: Any, discount_rate: Any, capa
 def lcoe(*, capex_kw: Any, fixed_om_kw: Any=0.0, var_om_mwh: Any=0.0, fuel_mwh: Any=0.0, cf: Any, life: Any=25, discount_rate: Any=0.07,
          carbon_price_t: Any=0.0, emission_t_mwh: Any=0.0, decommissioning_kw: Any=0.0, degradation: Any=0.0, capacity_kw: Any=1000.0) -> float:
     """Screening LCOE (USD/MWh): OECD-NEA/EPRI discounted-cost / discounted-generation, pre-tax, pre-financing."""
+    from .schemas import LcoeInputs  # local: avoid package-init import weight
+    LcoeInputs(capex_kw=capex_kw, fixed_om_kw=fixed_om_kw, var_om_mwh=var_om_mwh, fuel_mwh=fuel_mwh,
+               cf=cf, life=life, discount_rate=discount_rate, carbon_price_t=carbon_price_t,
+               emission_t_mwh=emission_t_mwh, decommissioning_kw=decommissioning_kw,
+               degradation=degradation, capacity_kw=capacity_kw)
     _validate_common(capex_kw, cf, life, discount_rate, capacity_kw)
     num = den = 0.0
     for t in range(0, int(life) + 1):
@@ -100,19 +77,6 @@ def lcoe(*, capex_kw: Any, fixed_om_kw: Any=0.0, var_om_mwh: Any=0.0, fuel_mwh: 
 def lcoe_screening(**kw: Any) -> float:
     """Explicit alias for the screening LCOE (same numerics as lcoe())."""
     return lcoe(**kw)
-
-
-def lcoe_for_technology(key: str, discount_rate: Any=0.07, carbon_price_t: Any=0.0, **over: Any) -> dict[str, Any]:
-    d = tech(key)
-    d.update(over)
-    v = lcoe(capex_kw=d["capex_kw"], fixed_om_kw=d["fixed_om_kw"], var_om_mwh=d["var_om_mwh"], fuel_mwh=d["fuel_mwh"],
-             cf=d["cf"], life=d["life"], discount_rate=discount_rate, carbon_price_t=carbon_price_t,
-             emission_t_mwh=d["emission_t_mwh"], degradation=d.get("degradation", 0.0),
-             decommissioning_kw=d.get("decommissioning_kw", 0.0))
-    return {"technology": key, "name": d["name"], "lcoe_usd_mwh": round(v, 3), "inputs": d, "source": d["source"],
-            "mode": "screening", "label": SCREENING_LABEL,
-            "disclaimer": "Indicative screening LCOE: pre-tax, pre-financing, no inflation or degradation tax shield. Use lcoe_bankable for post-tax levered appraisal.",
-            "standards_claim": None}
 
 
 def lcoe_bankable(*, capex_kw: Any, fixed_om_kw: Any=0.0, var_om_mwh: Any=0.0, fuel_mwh: Any=0.0, cf: Any, life: Any=25, discount_rate: Any=0.07,
@@ -334,6 +298,13 @@ def lcos(*, capex_kwh: Any, fom_kwh_yr: Any=2.0, cycles_per_year: Any=300, depth
     ``augmentation_kwh_yr`` is interpreted as USD per kWh-capacity per year
     (legacy parameter name retained for API compatibility).
     """
+    from .schemas import LcosInputs  # local: boundary contract (see schemas.py)
+    LcosInputs(capex_kwh=capex_kwh, fom_kwh_yr=fom_kwh_yr, cycles_per_year=cycles_per_year,
+               depth_of_discharge=depth_of_discharge, round_trip_efficiency=round_trip_efficiency,
+               charging_price_mwh=charging_price_mwh, life=life, discount_rate=discount_rate,
+               var_om_mwh=var_om_mwh, augmentation_kwh_yr=augmentation_kwh_yr,
+               degradation_pct_yr=degradation_pct_yr, replacement_year=replacement_year,
+               replacement_cost_usd_kwh=replacement_cost_usd_kwh)
     if capex_kwh < 0:
         raise ValueError("capex_kwh must be >= 0")
     if cycles_per_year <= 0:

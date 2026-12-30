@@ -27,3 +27,12 @@ docs truth pass (ARCHITECTURE/README). Playwright CDN blocked in sandbox (http=0
 scripts/check_compliance.py: 22/22 PASS at 1.7.0 (see final run below if re-run).
 Live smoke: health 1.7.0, NPV 4444961.09, minDSCR 2.1580460687691394, balance 0.0.
 === PHASE E DONE — ALL PHASES COMPLETE ===
+
+=== ENFORCEMENT PHASE A (2026-12-30) ===
+Failing-before: new package suites 3 failed (D9 x2, D33) / 14 passed on pre-fix code.
+After split+D9+D33: 153 passed (136 legacy + 17 new); ruff clean; mypy --strict clean (38 files);
+import-linter 4/4 KEPT. Live smoke: NPV 4444961.09 / minDSCR 2.1580460687691394 / balance 0.0;
+D9 unknown carrier -> HTTP 422. Coverage pkg aggregates: finance 91.6/77.2, valuation 95.2/83.3,
+carbon 96.4/81.8, risk 90.0/76.1, carriers 95.4/87.8 (levelized branches 60.2 -> Phase D).
+Gate: D33 check FAILS by design (open B-E blockers). See docs/milestones/phase-A.md.
+=== PHASE A DONE (paused at milestone gate) ===

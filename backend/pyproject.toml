@@ -41,7 +41,8 @@ dev = [
 # pysam, pvlib, windpowerlib, PyPSA, pulp, statsmodels, prophet, pyxirr, web3
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "app/modules/finance/tests", "app/modules/valuation/tests",
+             "app/modules/carbon/tests", "app/modules/risk/tests"]  # Phase-A enforcement: per-package suites
 
 [tool.ruff]
 line-length = 160

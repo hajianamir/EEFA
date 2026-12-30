@@ -42,7 +42,8 @@ def test_d1_aggregate_measure_capex_reaches_finance():
 
 
 def test_d1_measure_capex_later_year():
-    inp = {**BASE, "carrier_savings": {"x": {"qty_saved": 100.0, "unit_price": 10.0, "capex_measure_usd": 20000}},
+    # D9: registered carrier id (was free-form "x", which the old contract silently accepted)
+    inp = {**BASE, "carrier_savings": {"electricity": {"qty_saved": 100.0, "unit_price": 10.0, "capex_measure_usd": 20000}},
            "saving_measure_year": 5}
     r = e.build_cashflow(inp)
     assert r["indicators"]["capex_measure_usd"] == pytest.approx(20000)

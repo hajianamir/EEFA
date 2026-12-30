@@ -165,7 +165,7 @@ def test_aggregate_totals_and_finance_ready():
     agg = aggregate_savings(_items(), carbon_price_usd_t=50)
     assert agg["totals"]["year1_savings_usd"] > 0
     fr = agg["finance_ready_carrier_savings"]
-    assert set(fr) == {"electricity","water","gas"}
+    assert set(fr) == {"electricity","water_seawater","gas_natural"}  # D9: finance keys are carrier ids, never group aliases
     # finance-ready money must reconcile with year-1 savings
     assert sum(v["annual_money_saved"] for v in fr.values()) == approx(agg["totals"]["year1_savings_usd"], rel=0.001)
     assert agg["carbon_coupling"]["carbon_revenue_usd_per_year"] > 0

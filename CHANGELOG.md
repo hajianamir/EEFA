@@ -75,6 +75,19 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - Single version truth: `backend/pyproject.toml` 1.4.0 feeds FastAPI/health/CLI; frontend package.json mirrors.
 - Tests: +16 Phase-B (auth, envelope, dispatcher, dead-letter, redaction, Alembic smoke, CLI version); legacy API tests migrated to real JWT logins. Suite 129 passed; ruff clean; import-linter 4/4 KEPT; coverage 84%. Milestone: `docs/milestones/phase-b-backend-hardening.md`.
 
+## Enforcement programme (post-1.7.0) — Phase A
+
+- **N5/D16**: split finance/valuation/carbon/risk single-file modules into
+  packages (formulas/service/schemas/__init__/tests); engine facade unchanged.
+- **D9**: build_cashflow validates carrier_savings keys/units against the
+  carrier registry (422 on unknown/mismatched); aggregate_savings finance-ready
+  keys are now carrier ids (was conflating aliases "water"/"gas").
+- **D33**: removed `if False else` MACRS dead branch + redundant proj_cfs pass;
+  deleted dead modules/schemas.py shim and modules/_template.py.
+- **F6**: coverage tests added; finance/valuation/carbon/risk/carriers packages
+  meet ≥85% lines / ≥75% branches. Suite 153 passed.
+- Evidence: docs/milestones/phase-A.md.
+
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 
 - Static a11y audit vs claims matrix: skip link, focus rings, describedby,
