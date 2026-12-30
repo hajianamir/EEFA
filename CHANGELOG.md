@@ -123,7 +123,8 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
   rationale documented.
 - Render-phase state-reset fixes (dashboard/finance); F9/F10 tracked in
   docs/DEFECTS.md. Evidence: docs/milestones/phase-C.md. Suite: 7 unit tests
-  passed (pre-fix 4 failed/3 passed); lint 0 errors; gate 24/25 (D33 by design).
+  passed (pre-fix 4 failed/3 passed); lint 0 errors; gate 25/26 (D33 by design).
+  Commits `712b771` (logic/tooling) + `03b2c11` (Prettier formatting).
 
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 
