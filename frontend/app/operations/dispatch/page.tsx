@@ -1,0 +1,52 @@
+"use client";
+import { useEffect, useState } from "react";
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { postJSON } from "@/lib/api";
+import { useStore } from "@/lib/store";
+import { TECHNOLOGIES, fmtMoney, fmt2 } from "@/lib/techMeta";
+import { ErrorNotice, KpiCard, ModuleShell, NumField } from "@/components/ui";
+
+export default function DispatchPage() {
+  const { technology } = useStore();
+  const tech = TECHNOLOGIES[technology];
+  const [capMw, setCapMw] = useState(100); const [demand, setDemand] = useState(80);
+  const [storageMwh, setStorageMwh] = useState(200); const [storageMw, setStorageMw] = useState(50);
+  const [rte, setRte] = useState(0.88); const [dsm, setDsm] = useState(0.1);
+  const [r, setR] = useState<any>(null); const [err, setErr] = useState("");
+  async function run() {
+    setErr("");
+    try { setR(await postJSON("/api/dispatch", { technology, capacity_mw: capMw, demand_mw: demand, storage_mwh: storageMwh, storage_power_mw: storageMw, round_trip_efficiency: rte, dsm_shiftable_pct: dsm })); }
+    catch (e: any) { setErr(String(e.message || e)); }
+  }
+  useEffect(() => { run(); }, [technology, capMw, demand, storageMwh, storageMw, rte, dsm]); // eslint-disable-line
+  const sample = (r?.sample_48h || []).map((h: any) => ({ hour: h.hour, Generation: +Number(h.generation_mw).toFixed(1), Demand: +Number(h.demand_mw).toFixed(1), Storage: +Number(h.storage_mwh).toFixed(0) }));
+  return (
+    <ModuleShell title="Hourly Dispatch, Curtailment & DSM" moduleCode="5.12" helpSlug="operations"
+      purpose={`Simulated 8,760-hour dispatch of ${tech.label} (synthetic profile seeded per technology) against demand, with greedy storage charge/discharge, curtailment accounting and demand-side management shifting.`}
+      standards={["Hourly power-system practice", "PyPSA/Sienna are registry extensions (see Help)"]}>
+      <ErrorNotice msg={err} />
+      <div className="grid kpis">
+        <KpiCard label="Annual generation (MWh)" value={r ? fmtMoney(r.annual_generation_mwh) : "—"} />
+        <KpiCard label="Avg capacity factor" value={r ? `${(r.average_capacity_factor * 100).toFixed(1)}%` : "—"} sub="Profile-implied" />
+        <KpiCard label="Curtailment" value={r ? `${fmt2(r.curtailment_pct_generation)}%` : "—"} tone={r && r.curtailment_pct_generation > 10 ? "neg" : undefined} sub={r ? `${fmtMoney(r.curtailment_mwh)} MWh spilled` : ""} />
+        <KpiCard label="Storage discharged" value={r ? `${fmtMoney(r.storage_discharged_mwh)} MWh` : "—"} tone="pos" />
+      </div>
+      <div className="card" style={{ marginTop: 12 }}><div className="grid inputs">
+        <NumField label="Installed capacity" unit="MW" value={capMw} onChange={setCapMw} />
+        <NumField label="Mean demand" unit="MW" value={demand} onChange={setDemand} />
+        <NumField label="Storage energy" unit="MWh" value={storageMwh} onChange={setStorageMwh} />
+        <NumField label="Storage power" unit="MW" value={storageMw} onChange={setStorageMw} />
+        <NumField label="Round-trip efficiency" unit="0–1" value={rte} onChange={setRte} min={0.5} max={1} step={0.01} />
+        <NumField label="DSM shiftable share" unit="0–1" value={dsm} onChange={setDsm} min={0} max={1} step={0.05} hint="Flexible load moved out of the evening peak." />
+      </div></div>
+      <div className="card" style={{ marginTop: 12 }}><h3 style={{ marginTop: 0 }}>First 48 hours — generation vs demand vs storage level</h3>
+        <div role="img" aria-label="Line chart of the first 48 hours of simulated dispatch. Annual totals are in the KPI cards.">
+          <ResponsiveContainer width="100%" height={280}><LineChart data={sample}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="hour" /><YAxis /><Tooltip /><Legend />
+            <Line type="monotone" dataKey="Generation" stroke="#0b6e4f" dot={false} /><Line type="monotone" dataKey="Demand" stroke="#b42318" dot={false} /><Line type="monotone" dataKey="Storage" stroke="#3b82c4" dot={false} /></LineChart></ResponsiveContainer></div></div>
+      <div className="card" style={{ marginTop: 12 }}><h3 style={{ marginTop: 0 }}>Charge / discharge totals</h3>
+        <div role="img" aria-label="Bar chart of annual storage charged and discharged energy.">
+          <ResponsiveContainer width="100%" height={200}><BarChart data={r ? [{ k: "Charged", MWh: Math.round(r.storage_charged_mwh) }, { k: "Discharged", MWh: Math.round(r.storage_discharged_mwh) }, { k: "Curtailed", MWh: Math.round(r.curtailment_mwh) }] : []}>
+            <CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="k" /><YAxis /><Tooltip /><Bar dataKey="MWh" fill="#3b82c4" /></BarChart></ResponsiveContainer></div></div>
+    </ModuleShell>
+  );
+}

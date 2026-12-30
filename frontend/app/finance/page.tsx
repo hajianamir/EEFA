@@ -1,0 +1,109 @@
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { postJSON } from "@/lib/api";
+import { useStore } from "@/lib/store";
+import { CARRIERS, TECHNOLOGIES, defaultsFor, fmtMoney, fmtPct, fmtX, fmt2 } from "@/lib/techMeta";
+import { ErrorNotice, KpiCard, ModuleShell, NumField, TechParamFields } from "@/components/ui";
+
+export default function FinancePage() {
+  const { technology, carrier } = useStore();
+  const tech = TECHNOLOGIES[technology];
+  const d = useMemo(() => defaultsFor(technology, carrier), [technology, carrier]);
+  const [f, setF] = useState<any>({});
+  const [params, setParams] = useState<Record<string, number>>({});
+  const [r, setR] = useState<any>(null); const [err, setErr] = useState("");
+
+  useEffect(() => {
+    setF({ capacity_kw: d.capacity_kw, price: d.price_value, capex_kw: d.capex_usd_kw, cf: d.capacity_factor, discount: 0.07, tax: 0.25,
+      debt_frac: 0.6, debt_rate: 0.05, tenor: 15, dep_method: "linear", dep_rate: 0.1, itc: 0, ptc: 0, sculpted: false, target_dscr: 1.3,
+      rev_esc: 0.02, cost_esc: 0.02, wc_pct: 0.05, carbon_price: 25, carbon_t: 0, salvage: 0 });
+    setParams(Object.fromEntries(tech.fields.map(x => [x.key, x.def])));
+  }, [technology]); // eslint-disable-line
+  useEffect(() => { setF((s: any) => ({ ...s, price: CARRIERS[carrier].defaultPrice })); }, [carrier]);
+
+  const inputs = useMemo(() => {
+    const inp: any = { technology, capacity_kw: f.capacity_kw, capacity_factor: f.cf, capex_usd_kw: f.capex_kw,
+      electricity_price_usd_mwh: carrier === "electricity" ? f.price : 80, discount_rate: f.discount, tax_rate: f.tax,
+      debt_fraction: f.debt_frac, debt_rate: f.debt_rate, debt_tenor_years: f.tenor, depreciation_method: f.dep_method,
+      depreciation_rate: f.dep_rate, itc_pct: f.itc, ptc_usd_mwh: f.ptc, debt_sculpted: f.sculpted, target_dscr: f.target_dscr,
+      revenue_escalation: f.rev_esc, cost_escalation: f.cost_esc, working_capital_pct_revenue: f.wc_pct,
+      carbon_price_usd_t: f.carbon_price, carbon_credits_t_per_year: f.carbon_t, salvage_pct_capex: f.salvage,
+      degradation: params["degradation"] ?? 0.005, life_years: tech.life };
+    tech.fields.forEach(x => { if (x.mapped) inp[x.mapped] = params[x.key]; });
+    if (params["fuel_usd_mwh"] != null) inp.fuel_usd_mwh = params["fuel_usd_mwh"];
+    return inp;
+  }, [f, technology, carrier, params]); // eslint-disable-line
+
+  async function run() { setErr(""); try { setR(await postJSON("/api/cashflow", inputs)); } catch (e: any) { setErr(String(e.message || e)); } }
+  useEffect(() => { if (f.capacity_kw) run(); }, [inputs]); // eslint-disable-line
+
+  const ind = r?.indicators || {};
+  const chart = (r?.years || []).slice(0, 30).map((y: any) => ({ year: y.year, DSCR: y.dscr, CFADS_k: Math.round(y.cfads / 1000) }));
+  const set = (k: string) => (v: number) => setF((s: any) => ({ ...s, [k]: v }));
+
+  return (
+    <ModuleShell title="Finance & Investment Appraisal" moduleCode="5.4 / 5.5" helpSlug="finance"
+      purpose={`EN 17463 VALERI appraisal of ${tech.label}: NPV at the WACC-based calculation rate, IRR/MIRR, paybacks, B/C, ROIC — plus project-finance debt (annuity or DSCR-sculpted), DSCR profile and LLCR. Carrier price basis: ${CARRIERS[carrier].label} (${CARRIERS[carrier].priceUnit}).`}
+      standards={["EN 17463:2021 VALERI", "Project-finance DSCR/LLCR practice"]}>
+      <ErrorNotice msg={err} />
+      <div className="grid kpis">
+        <KpiCard label="NPV (USD)" value={fmtMoney(ind.npv_usd)} tone={ind.npv_usd >= 0 ? "pos" : "neg"} sub={ind.npv_usd >= 0 ? "Creates value (NPV>0)" : "Destroys value (NPV<0)"} />
+        <KpiCard label="Project IRR" value={fmtPct(ind.irr)} sub={`vs hurdle ${fmtPct(f.discount)}`} />
+        <KpiCard label="Equity IRR" value={fmtPct(ind.equity_irr)} />
+        <KpiCard label="MIRR" value={fmtPct(ind.mirr)} />
+        <KpiCard label="Min DSCR" value={fmtX(ind.min_dscr)} tone={ind.min_dscr && ind.min_dscr < 1.2 ? "neg" : "pos"} sub={ind.min_dscr && ind.min_dscr < 1.2 ? "Below 1.20x bankability" : "Bankable range"} />
+        <KpiCard label="LLCR at close" value={fmtX(ind.llcr_at_close)} />
+        <KpiCard label="Discounted payback" value={ind.discounted_payback_years != null ? `${fmt2(ind.discounted_payback_years)} yrs` : "—"} />
+        <KpiCard label="ROIC (avg)" value={fmtPct(ind.roic_avg)} />
+      </div>
+
+      <div className="card" style={{ marginTop: 12 }}><div className="grid inputs">
+        <NumField label="Capacity" unit="kW" value={f.capacity_kw ?? 0} onChange={set("capacity_kw")} />
+        <NumField label={CARRIERS[carrier].priceLabel} unit={CARRIERS[carrier].priceUnit} value={f.price ?? 0} onChange={set("price")} hint={carrier !== "electricity" ? "Electricity revenue still priced at 80 USD/MWh in this build; carrier savings are monetised in the Savings module." : "USD/MWh electricity price (year 1)."} />
+        <NumField label="CAPEX" unit="USD/kW" value={f.capex_kw ?? 0} onChange={set("capex_kw")} />
+        <NumField label="Capacity factor" unit="0–1" value={f.cf ?? 0} onChange={set("cf")} min={0.01} max={1} />
+        <NumField label="Discount rate (WACC)" unit="/yr" value={f.discount ?? 0.07} onChange={set("discount")} hint="EN 17463 calculation rate." />
+        <NumField label="Tax rate" unit="/yr" value={f.tax ?? 0.25} onChange={set("tax")} min={0} max={1} />
+        <NumField label="Debt fraction" unit="0–1" value={f.debt_frac ?? 0} onChange={set("debt_frac")} min={0} max={1} />
+        <NumField label="Debt interest rate" unit="/yr" value={f.debt_rate ?? 0} onChange={set("debt_rate")} />
+        <NumField label="Debt tenor" unit="years" value={f.tenor ?? 15} onChange={set("tenor")} />
+        <label className="field">Depreciation method
+          <select value={f.dep_method || "linear"} onChange={e => setF((s: any) => ({ ...s, dep_method: e.target.value }))}>
+            <option value="linear">Linear (straight-line)</option><option value="declining">Declining balance</option></select></label>
+        {f.dep_method === "declining" && <NumField label="Declining rate" unit="/yr" value={f.dep_rate ?? 0.1} onChange={set("dep_rate")} />}
+        <NumField label="Investment tax credit (ITC)" unit="fraction of CAPEX" value={f.itc ?? 0} onChange={set("itc")} min={0} max={1} step={0.01} />
+        <NumField label="Production credit (PTC, first 10 yrs)" unit="USD/MWh" value={f.ptc ?? 0} onChange={set("ptc")} />
+        <label className="field">Debt structure
+          <select value={String(!!f.sculpted)} onChange={e => setF((s: any) => ({ ...s, sculpted: e.target.value === "true" }))}>
+            <option value="false">Annuity (equal debt service)</option><option value="true">Sculpted to target DSCR</option></select>
+          <span className="hint">Sculpted debt is sized so service = CFADS ÷ target DSCR exactly amortises.</span></label>
+        {f.sculpted && <NumField label="Target DSCR" unit="x" value={f.target_dscr ?? 1.3} onChange={set("target_dscr")} step={0.05} />}
+        <NumField label="Revenue escalation" unit="/yr" value={f.rev_esc ?? 0.02} onChange={set("rev_esc")} step={0.005} />
+        <NumField label="Cost escalation" unit="/yr" value={f.cost_esc ?? 0.02} onChange={set("cost_esc")} step={0.005} hint="Separate inflation for costs vs revenues (§5.4)." />
+        <NumField label="Working capital" unit="fraction of revenue" value={f.wc_pct ?? 0.05} onChange={set("wc_pct")} step={0.01} />
+        <NumField label="Carbon credits sold" unit="tCO₂e/yr" value={f.carbon_t ?? 0} onChange={set("carbon_t")} hint="From Carbon module net credits." />
+        <NumField label="Carbon price" unit="USD/t" value={f.carbon_price ?? 25} onChange={set("carbon_price")} />
+        <NumField label="Salvage value" unit="fraction of CAPEX" value={f.salvage ?? 0} onChange={set("salvage")} step={0.01} />
+      </div>
+      <TechParamFields fields={tech.fields} values={params} onChange={(k, v) => setParams(p => ({ ...p, [k]: v }))} />
+      <p className="formula" style={{ marginTop: 10 }}>NPV = Σ CF_t/(1+r)^t · WACC = w_d·r_d·(1−τ) + w_e·r_e · DSCR = CFADS ÷ debt service · LLCR = PV(CFADS, loan life) ÷ debt outstanding</p>
+      </div>
+
+      <div className="grid" style={{ gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))", marginTop: 12 }}>
+        <div className="card"><h3 style={{ marginTop: 0 }}>CFADS (kUSD) by year</h3>
+          <div role="img" aria-label="Bar chart of cash flow available for debt service by year.">
+            <ResponsiveContainer width="100%" height={240}><BarChart data={chart}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="year" /><YAxis /><Tooltip /><Bar dataKey="CFADS_k" name="CFADS kUSD" fill="#0b6e4f" /></BarChart></ResponsiveContainer></div></div>
+        <div className="card"><h3 style={{ marginTop: 0 }}>DSCR profile</h3>
+          <div role="img" aria-label="Line chart of annual DSCR. Values below 1.20 are a bankability warning and are flagged in the table.">
+            <ResponsiveContainer width="100%" height={240}><LineChart data={chart}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="year" /><YAxis domain={[0, "auto"]} /><Tooltip /><Line type="monotone" dataKey="DSCR" stroke="#b42318" dot={false} /></LineChart></ResponsiveContainer></div></div>
+      </div>
+      <div className="tablewrap"><table><caption>Debt schedule &amp; coverage ({tech.label})</caption>
+        <thead><tr><th scope="col">Year</th><th scope="col">CFADS (USD)</th><th scope="col">Debt service (USD)</th><th scope="col">Principal (USD)</th><th scope="col">Balance (USD)</th><th scope="col">DSCR</th></tr></thead>
+        <tbody>{(r?.years || []).slice(0, 30).map((y: any) => (
+          <tr key={y.year}><th scope="row">{y.year}</th><td className="num">{fmtMoney(y.cfads)}</td><td className="num">{fmtMoney(y.debt_service)}</td>
+          <td className="num">{fmtMoney(y.principal)}</td><td className="num">{fmtMoney(y.debt_balance)}</td>
+          <td className={`num ${y.dscr != null && y.dscr < 1.2 ? "neg" : ""}`}>{y.dscr != null ? `${fmt2(y.dscr)}x${y.dscr < 1.2 ? " (warning)" : ""}` : "—"}</td></tr>))}</tbody></table></div>
+    </ModuleShell>
+  );
+}
