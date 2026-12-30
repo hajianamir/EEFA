@@ -8,3 +8,4 @@ EEFA Phase A self-correction loop (local subset of spec Section 7; full CI/cover
 2026-12-30 Phase A: live smoke -> sculpted min DSCR 1.3000, balance max 0.0, screening/heuristic labels present, carbon guard 422, typo key 422 (after handler), levelized regression count 6
 Pending (Phase D): mypy strict, bandit, pip-audit, npm audit, Playwright+axe execution, coverage gates, scripts/check_compliance.py
 2026-12-30 Phase B: full suite -> 129 passed (113 + 16 Phase-B); ruff F/E9 clean (facade F401 per-file-ignored); lint-imports 4/4 KEPT; coverage 84% (>70 gate); alembic upgrade head smoke ok; live smoke -> health v1.4.0, 401 unauthenticated, role-header spoof 403, outbox worker drains pending
+2026-12-30 Phase C: npm typecheck clean; npm run build ok (26 routes incl /login); live smoke -> proxied login 200, cashflow NPV 4444961.09 (Phase-A golden), unauthenticated 401; Playwright/axe spec written, execution pending browser CI

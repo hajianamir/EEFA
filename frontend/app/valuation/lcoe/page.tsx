@@ -1,36 +1,83 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
 import { postJSON } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, TECH_LIST, fmt2 } from "@/lib/techMeta";
-import { ErrorNotice, KpiCard, ModuleShell, NumField, TechParamFields } from "@/components/ui";
+import { Chart } from "@/components/Chart";
+import { ErrorNotice, KpiCard, ModuleShell, TechParamFields } from "@/components/ui";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+/** LCOE form schema (Phase C, D23): mirrors the backend FinanceInput ranges —
+    invalid values are caught client-side with field-level English errors and
+    never silently coerced. */
+const lcoeSchema = z.object({
+  capex_kw: z.number({ message: "CAPEX is required." }).positive("CAPEX must be greater than 0 USD/kW."),
+  cf: z.number({ message: "Capacity factor is required." }).min(0.01, "Capacity factor must be at least 0.01 (1%).").max(1, "Capacity factor cannot exceed 1 (100%)."),
+  discount: z.number({ message: "Discount rate is required." }).min(0, "Discount rate cannot be negative.").max(0.3, "Discount rate above 30%/yr is outside the supported range — check the value."),
+  carbonPrice: z.number({ message: "Carbon price is required." }).min(0, "Carbon price cannot be negative."),
+});
+type LcoeForm = z.infer<typeof lcoeSchema>;
+
+function RhfNumField({ id, label, unit, hint, error, ...inputProps }: {
+  id: string; label: string; unit?: string; hint?: string; error?: string;
+} & React.InputHTMLAttributes<HTMLInputElement>) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{unit ? `${label} (${unit})` : label}</Label>
+      <Input
+        id={id}
+        type="number"
+        step="any"
+        aria-invalid={!!error}
+        aria-describedby={[hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ") || undefined}
+        {...inputProps}
+      />
+      {hint && !error && <span id={`${id}-hint`} className="hint">{hint}</span>}
+      {error && <span id={`${id}-error`} role="alert" className="text-sm text-destructive">{error}</span>}
+    </div>
+  );
+}
 
 export default function LcoePage() {
   const { technology, carrier } = useStore();
   const tech = TECHNOLOGIES[technology];
   const [params, setParams] = useState<Record<string, number>>({});
-  const [discount, setDiscount] = useState(0.07);
-  const [carbonPrice, setCarbonPrice] = useState(50);
-  const [capex, setCapex] = useState(tech.capex_kw);
-  const [cf, setCf] = useState(tech.cf);
   const [result, setResult] = useState<any>(null);
   const [all, setAll] = useState<any[]>([]);
   const [err, setErr] = useState("");
 
+  const form = useForm<LcoeForm>({
+    resolver: zodResolver(lcoeSchema),
+    mode: "onChange",
+    defaultValues: { capex_kw: tech.capex_kw, cf: tech.cf, discount: 0.07, carbonPrice: 50 },
+  });
+  const watched = form.watch();
+  const { capex_kw: capex, cf, discount, carbonPrice } = watched;
+
   useEffect(() => {
     setParams(Object.fromEntries(tech.fields.map(f => [f.key, f.def])));
-    setCapex(tech.capex_kw); setCf(tech.cf);
-  }, [technology]); // eslint-disable-line
+    form.reset({ capex_kw: tech.capex_kw, cf: tech.cf, discount: 0.07, carbonPrice: 50 });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [technology]);
 
   const payload = useMemo(() => {
     const p: any = { technology, discount_rate: discount, carbon_price_t: carbonPrice, capex_kw: capex, cf };
     tech.fields.forEach(f => { if (f.mapped) p[f.mapped] = params[f.key]; if (f.key === "degradation") p.degradation = params[f.key]; });
     if (params["fuel_usd_mwh"] != null) p.fuel_mwh = params["fuel_usd_mwh"];
     return p;
-  }, [technology, discount, carbonPrice, capex, cf, params]); // eslint-disable-line
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [technology, discount, carbonPrice, capex, cf, params]);
 
   async function run() {
+    if (!form.formState.isValid) {
+      const first = Object.values(form.formState.errors)[0] as any;
+      setErr(first?.message ? `Please fix the form: ${first.message}` : "Please fix the highlighted fields.");
+      return;
+    }
     setErr("");
     try {
       setResult(await postJSON("/api/lcoe", payload));
@@ -43,6 +90,7 @@ export default function LcoePage() {
   }
   useEffect(() => { run(); }, [payload]); // eslint-disable-line
 
+  const errs = form.formState.errors;
   return (
     <ModuleShell title="LCOE — Levelised Cost of Electricity" moduleCode="5.1" helpSlug="lcoe"
       purpose={`Discounted lifetime cost divided by discounted generation for ${tech.label} (source: ${tech.source}). Change technology or carrier in the top bar — fields, units and defaults update. Carrier: ${carrier}.`}
@@ -50,28 +98,33 @@ export default function LcoePage() {
       <ErrorNotice msg={err} />
       <div className="grid kpis">
         <KpiCard label="LCOE (USD/MWh)" value={result ? fmt2(result.lcoe_usd_mwh) : "—"} sub={tech.label} tone="pos" />
-        <KpiCard label="CAPEX (USD/kW)" value={String(capex)} sub={tech.source} />
-        <KpiCard label="Capacity factor" value={`${(cf * 100).toFixed(1)}%`} sub={`${tech.life}-yr life`} />
-        <KpiCard label="Carbon price (USD/t)" value={String(carbonPrice)} sub="NEA/EPRI illustrative: 50" />
+        <KpiCard label="CAPEX (USD/kW)" value={capex != null && isFinite(capex) ? String(capex) : "—"} sub={tech.source} />
+        <KpiCard label="Capacity factor" value={cf != null && isFinite(cf) ? `${(cf * 100).toFixed(1)}%` : "—"} sub={`${tech.life}-yr life`} />
+        <KpiCard label="Carbon price (USD/t)" value={carbonPrice != null && isFinite(carbonPrice) ? String(carbonPrice) : "—"} sub="NEA/EPRI illustrative: 50" />
       </div>
-      <div className="card" style={{ marginTop: 12 }}>
+      <form className="card mt-3" onSubmit={e => e.preventDefault()} noValidate aria-label="LCOE inputs">
         <div className="grid inputs">
-          <NumField label="CAPEX" unit="USD/kW" value={capex} onChange={setCapex} min={0} hint="Overnight capital cost incl. grid connection." />
-          <NumField label="Capacity factor" unit="0–1" value={cf} onChange={setCf} min={0.01} max={1} hint="Annual generation ÷ (capacity × 8760 h)." />
-          <NumField label="Discount rate" unit="/yr" value={discount} onChange={setDiscount} min={0} max={0.3} hint="NEA/EPRI 2025: 5% real; IEA 2020: 7%." />
-          <NumField label="Carbon price" unit="USD/tCO₂" value={carbonPrice} onChange={setCarbonPrice} min={0} hint="Applied to the technology emission factor." />
+          <RhfNumField id="lcoe-capex" label="CAPEX" unit="USD/kW" hint="Overnight capital cost incl. grid connection."
+            error={errs.capex_kw?.message} {...form.register("capex_kw", { valueAsNumber: true })} />
+          <RhfNumField id="lcoe-cf" label="Capacity factor" unit="0–1" hint="Annual generation ÷ (capacity × 8760 h)."
+            error={errs.cf?.message} {...form.register("cf", { valueAsNumber: true })} />
+          <RhfNumField id="lcoe-discount" label="Discount rate" unit="/yr" hint="NEA/EPRI 2025: 5% real; IEA 2020: 7%."
+            error={errs.discount?.message} {...form.register("discount", { valueAsNumber: true })} />
+          <RhfNumField id="lcoe-carbon" label="Carbon price" unit="USD/tCO₂" hint="Applied to the technology emission factor."
+            error={errs.carbonPrice?.message} {...form.register("carbonPrice", { valueAsNumber: true })} />
         </div>
         <TechParamFields fields={tech.fields} values={params} onChange={(k, v) => setParams(p => ({ ...p, [k]: v }))} />
-        <p className="formula" style={{ marginTop: 10 }}>LCOE = Σ_t (CAPEX_t + FOM_t + VOM_t + Fuel_t + CO₂_t)/(1+r)^t ÷ Σ_t Generation_t/(1+r)^t</p>
+        <p className="formula mt-3">LCOE = Σ_t (CAPEX_t + FOM_t + VOM_t + Fuel_t + CO₂_t)/(1+r)^t ÷ Σ_t Generation_t/(1+r)^t</p>
         <p className="hint">{tech.notes}</p>
-      </div>
-      <div className="card" style={{ marginTop: 12 }}>
-        <h3 style={{ marginTop: 0 }}>All technologies at {Math.round(discount * 100)}% discount, {carbonPrice} USD/t CO₂ (USD/MWh)</h3>
-        <div role="img" aria-label="Bar chart comparing LCOE of all technologies, sorted ascending. Exact values are in the table below.">
-          <ResponsiveContainer width="100%" height={320}>
-            <BarChart data={all}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="tech" interval={0} angle={-28} textAnchor="end" height={90} /><YAxis /><Tooltip /><Legend />
-              <Bar dataKey="lcoe" name="LCOE USD/MWh" fill="#0b6e4f" /></BarChart>
-          </ResponsiveContainer></div>
+      </form>
+      <div className="card mt-3">
+        <h3 style={{ marginTop: 0 }}>All technologies at {discount != null && isFinite(discount) ? Math.round(discount * 100) : "—"}% discount, {carbonPrice} USD/t CO₂ (USD/MWh)</h3>
+        <Chart
+          ariaLabel="Bar chart comparing LCOE of all technologies in USD per MWh, sorted ascending, cheapest first. Exact values are in the table below."
+          data={[{ x: all.map(r => r.tech), y: all.map(r => r.lcoe), type: "bar", name: "LCOE USD/MWh", marker: { color: "#0b6e4f" } }]}
+          layout={{ xaxis: { title: "Technology (sorted cheapest first)", tickangle: -30 }, yaxis: { title: "LCOE (USD/MWh)" } }}
+          height={320}
+        />
         <div className="tablewrap"><table><caption>LCOE by technology (USD/MWh)</caption>
           <thead><tr><th scope="col">Technology</th><th scope="col">LCOE</th></tr></thead>
           <tbody>{all.map(r => <tr key={r.tech}><th scope="row">{r.tech}</th><td className="num">{fmt2(r.lcoe)}</td></tr>)}</tbody></table></div>

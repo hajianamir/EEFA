@@ -87,6 +87,19 @@ median point, because country submissions/discount conventions differ.
 Suite: **129 passed** (113 + 16 Phase-B); ruff F/E9 clean; coverage 84%.
 Details: `docs/milestones/phase-b-backend-hardening.md`.
 
+## Phase C — frontend rebuild (D23–D28) — 2026-12-30, v1.5.0
+
+| ID | Fix | Evidence |
+|---|---|---|
+| D23 | Tailwind v4 + shadcn/Radix UI (Slot/Label/Select/Switch/Tabs, CVA), TanStack Query + Table v8, **Plotly replaces Recharts** (dep removed), react-hook-form + zod (login, LCOE) | `frontend/components/ui/*`, `components/Chart.tsx`; build 26 routes, typecheck clean |
+| D24 | Design tokens as CSS variables (light/dark `[data-theme]`), Tailwind `@theme inline` mapping | `frontend/app/globals.css` |
+| D25 | WCAG 2.2 AA: skip link, focus-visible rings, ≥40px targets, htmlFor labels, aria-describedby wiring, chart text alternatives, aria-current, alert roles | `components/ui.tsx`, `components/Chart.tsx`; axe spec execution pending CI (see D28) |
+| D26 | Traceability retained in UI: formula strips, standards badges, dashboard API/outbox transparency | dashboard health chip |
+| D27 | JWT login page + route guard; role authority from token only (client role switcher removed); 401 → re-login; SSE `?access_token=` | `app/login/page.tsx`, `lib/api.ts`; live smoke: unauthenticated → 401 |
+| D28 | Playwright + axe-core spec for the JWT flow (redirect, wrong-password, role denial, wcag2a/aa scans) | `frontend/tests/e2e.spec.ts`, `playwright.config.ts` — **not yet executed** (no browser in sandbox); CI gate |
+
+Details: `docs/milestones/phase-c-frontend-rebuild.md`.
+
 ## Requirement mapping (brief §12)
 
 | # | Criterion | Status | Evidence / deviation |
@@ -98,7 +111,7 @@ Details: `docs/milestones/phase-b-backend-hardening.md`.
 | 5 | Reporting DOCX/PDF/XLSX/HTML + narrative + audit | **Pass** | Report endpoints for all 4 formats (XLSX exercised in tests), driver narrative function, outbox/audit rows per generation. |
 | 6 | Help Center + USER_MANUAL.pdf | **Pass** | Searchable Help Center (11 articles, formulas, standards, examples, limitations, glossary); docs/USER_MANUAL.pdf generated. |
 | 7 | WCAG 2.2 AA / EN 301 549 | **Partial** | Implemented: labels+hints, aria-describedby errors, focus-visible, 40px targets, table scope/caption, chart text alternatives, consistent (?) help (3.2.6), skip link. axe-core E2E spec provided (`frontend/tests/e2e.spec.ts`) but not executed in sandbox (no browser) — run in CI with Playwright to close. |
-| 8 | Full suite passes, loop converged | **Pass (backend)** | 129/129 pytest (Phase B: JWT/RBAC, outbox dispatcher+dead-letter, Alembic, error envelope, CLI); ruff F/E9 clean; import-linter 4/4 KEPT; coverage 84%. Frontend rebuild (Phase C) and Playwright E2E pending (see #7). |
+| 8 | Full suite passes, loop converged | **Pass (backend)** | 129/129 pytest; ruff clean; import-linter 4/4 KEPT; coverage 84%; frontend build 26 routes + typecheck clean (Phase C stack). Playwright/axe execution pending CI browser (see #7). |
 | 9 | Entirely English | **Pass** | UI, reports, help, logs, docs in English. |
 | 10 | Extensibility | **Pass** | CONTRIBUTING.md + `backend/app/modules/_template.py` + technology registry (no core edits to add a technology). |
 

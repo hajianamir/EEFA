@@ -1,6 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Chart } from "@/components/Chart";
 import { postJSON } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, defaultsFor, fmtMoney, fmtPct } from "@/lib/techMeta";
@@ -16,7 +16,8 @@ export default function McPage() {
 
   async function run() {
     setErr(""); setBusy(true); setPct(0);
-    const es = new EventSource(`/api/monte-carlo/stream?n=${Math.max(100, n)}&seed=${seed}`);
+    const token = useStore.getState().token;
+    const es = new EventSource(`/api/monte-carlo/stream?n=${Math.max(100, n)}&seed=${seed}${token ? `&access_token=${encodeURIComponent(token)}` : ""}`);
     es.addEventListener("progress", (ev: any) => { try { setPct(JSON.parse(ev.data).pct || 0); } catch {} });
     es.addEventListener("done", () => es.close()); es.onerror = () => es.close();
     try {
@@ -58,8 +59,9 @@ export default function McPage() {
       <progress id="mcprog" value={pct} max={100} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} />
       <div className="btnrow"><button onClick={run} disabled={busy}>{busy ? "Simulating…" : `Run ${n} simulations`}</button></div></div>
       {hist.length > 0 && <div className="card" style={{ marginTop: 12 }}><h3 style={{ marginTop: 0 }}>NPV distribution (sampled deciles)</h3>
-        <div role="img" aria-label="Histogram of simulated NPV values. Summary statistics are in the KPI cards.">
-          <ResponsiveContainer width="100%" height={260}><BarChart data={hist}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="bin" /><YAxis /><Tooltip /><Bar dataKey="count" name="Simulations" fill="#3b82c4" /></BarChart></ResponsiveContainer></div></div>}
+        <Chart ariaLabel="Histogram of simulated NPV values in thousands of USD (bin edges on the horizontal axis). Summary statistics are in the KPI cards."
+          data={[{ x: hist.map((b: any) => b.bin), y: hist.map((b: any) => b.count), type: "bar", name: "Simulations", marker: { color: "#3b82c4" } }]}
+          layout={{ xaxis: { title: "NPV bin (kUSD)" }, yaxis: { title: "Simulations" } }} height={260} /></div>}
     </ModuleShell>
   );
 }

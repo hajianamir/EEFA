@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Chart } from "@/components/Chart";
 import { postJSON } from "@/lib/api";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmtMoney, fmt2 } from "@/lib/techMeta";
@@ -40,13 +40,17 @@ export default function DispatchPage() {
         <NumField label="DSM shiftable share" unit="0–1" value={dsm} onChange={setDsm} min={0} max={1} step={0.05} hint="Flexible load moved out of the evening peak." />
       </div></div>
       <div className="card" style={{ marginTop: 12 }}><h3 style={{ marginTop: 0 }}>First 48 hours — generation vs demand vs storage level</h3>
-        <div role="img" aria-label="Line chart of the first 48 hours of simulated dispatch. Annual totals are in the KPI cards.">
-          <ResponsiveContainer width="100%" height={280}><LineChart data={sample}><CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="hour" /><YAxis /><Tooltip /><Legend />
-            <Line type="monotone" dataKey="Generation" stroke="#0b6e4f" dot={false} /><Line type="monotone" dataKey="Demand" stroke="#b42318" dot={false} /><Line type="monotone" dataKey="Storage" stroke="#3b82c4" dot={false} /></LineChart></ResponsiveContainer></div></div>
+        <Chart ariaLabel="Line chart of the first 48 simulated hours: generation, demand and storage level in MW/MWh. Annual totals are in the KPI cards."
+          data={sample.length ? [
+            { x: sample.map((s: any) => s.hour), y: sample.map((s: any) => s.Generation), type: "scatter", mode: "lines", name: "Generation", line: { color: "#0b6e4f" } },
+            { x: sample.map((s: any) => s.hour), y: sample.map((s: any) => s.Demand), type: "scatter", mode: "lines", name: "Demand", line: { color: "#b42318" } },
+            { x: sample.map((s: any) => s.hour), y: sample.map((s: any) => s.Storage), type: "scatter", mode: "lines", name: "Storage", line: { color: "#3b82c4" } },
+          ] : []}
+          layout={{ xaxis: { title: "Hour" }, yaxis: { title: "MW / MWh" }, legend: { orientation: "h" } }} height={280} /></div>
       <div className="card" style={{ marginTop: 12 }}><h3 style={{ marginTop: 0 }}>Charge / discharge totals</h3>
-        <div role="img" aria-label="Bar chart of annual storage charged and discharged energy.">
-          <ResponsiveContainer width="100%" height={200}><BarChart data={r ? [{ k: "Charged", MWh: Math.round(r.storage_charged_mwh) }, { k: "Discharged", MWh: Math.round(r.storage_discharged_mwh) }, { k: "Curtailed", MWh: Math.round(r.curtailment_mwh) }] : []}>
-            <CartesianGrid strokeDasharray="3 3" /><XAxis dataKey="k" /><YAxis /><Tooltip /><Bar dataKey="MWh" fill="#3b82c4" /></BarChart></ResponsiveContainer></div></div>
+        <Chart ariaLabel="Bar chart of annual storage energy charged, discharged and curtailed, in MWh."
+          data={[{ x: ["Charged", "Discharged", "Curtailed"], y: r ? [Math.round(r.storage_charged_mwh), Math.round(r.storage_discharged_mwh), Math.round(r.curtailment_mwh)] : [0, 0, 0], type: "bar", name: "MWh", marker: { color: "#3b82c4" } }]}
+          layout={{ yaxis: { title: "MWh" } }} height={200} /></div>
     </ModuleShell>
   );
 }

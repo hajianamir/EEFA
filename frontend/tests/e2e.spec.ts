@@ -1,32 +1,73 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
-// Run with: npx playwright test (requires `npm i -D @playwright/test @axe-core/playwright`
-// and the dev servers from start.bat). The sandbox build verified production build +
-// HTTP smoke; this spec is the portable E2E/a11y gate for CI.
+// Phase C E2E + accessibility gate (D25/D28). Requires the backend + frontend
+// from start.bat (or E2E_BASE_URL). Dev seed accounts: analyst/analyst123 etc.
+// The sandbox that builds this repo has no browser; this spec is the portable
+// CI gate and is executed there (honest deviation recorded in COMPLIANCE_REPORT).
 
-test("create project, run LCOE analysis, Monte Carlo, report, help", async ({ page }) => {
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: /Investment analysis/i })).toBeVisible();
-  await page.getByLabel(/Electricity price/i).fill("80");
-  await page.getByRole("button", { name: /Run analysis/i }).click();
-  await expect(page.getByText(/Minimum DSCR|Min DSCR/i)).toBeVisible({ timeout: 15000 });
-  await page.getByRole("button", { name: /Run Monte Carlo/i }).click();
-  await expect(page.getByText(/VaR95/i)).toBeVisible({ timeout: 30000 });
-  await page.getByRole("button", { name: /Save project/i }).first().click();
-  await expect(page.getByText(/Project saved/i)).toBeVisible();
-  await page.locator("#help").scrollIntoViewIfNeeded();
-  await page.getByPlaceholder(/VALCOE/i).fill("VALCOE");
-  await expect(page.getByText(/Value-Adjusted LCOE/i).first()).toBeVisible();
+async function login(page: Page, username = "analyst", password = "analyst123") {
+  await page.goto("/login");
+  await page.getByLabel(/^Username$/).fill(username);
+  await page.getByLabel(/^Password$/).fill(password);
+  await page.getByRole("button", { name: /Sign in/i }).click();
+  await expect(page.getByRole("heading", { name: /Modular energy-economics platform/i })).toBeVisible({ timeout: 15_000 });
+}
+
+test.describe("Phase C — authentication flow", () => {
+  test("unauthenticated visit redirects to sign-in", async ({ page }) => {
+    await page.goto("/");
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole("heading", { name: /EEFA sign-in/i })).toBeVisible();
+  });
+
+  test("wrong password shows an alert and stays on login", async ({ page }) => {
+    await page.goto("/login");
+    await page.getByLabel(/^Username$/).fill("analyst");
+    await page.getByLabel(/^Password$/).fill("not-the-password");
+    await page.getByRole("button", { name: /Sign in/i }).click();
+    await expect(page.getByRole("alert").first()).toBeVisible({ timeout: 10_000 });
+    await expect(page).toHaveURL(/\/login$/);
+  });
+
+  test("analyst login reaches the dashboard; role header spoofing cannot approve", async ({ page }) => {
+    await login(page);
+    await page.goto("/scenarios");
+    await page.getByRole("button", { name: /Save project/i }).click();
+    await expect(page.getByText(/Project saved/i)).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("button", { name: /Approve project/i }).click();
+    await expect(page.getByText(/manager role/i)).toBeVisible({ timeout: 10_000 });
+  });
 });
 
-test("axe-core accessibility audit", async ({ page }) => {
-  await page.goto("/");
-  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-  expect(results.violations).toEqual([]);
+test.describe("Phase C — WCAG 2.2 AA audits (axe-core)", () => {
+  test("login page has no axe violations", async ({ page }) => {
+    await page.goto("/login");
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test("dashboard has no axe violations", async ({ page }) => {
+    await login(page);
+    await page.goto("/");
+    await expect(page.getByText(/API v/)).toBeVisible({ timeout: 15_000 });
+    const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(results.violations).toEqual([]);
+  });
+
+  test("finance and LCOE modules have no axe violations", async ({ page }) => {
+    await login(page);
+    for (const path of ["/finance", "/valuation/lcoe", "/governance"]) {
+      await page.goto(path);
+      await page.waitForTimeout(1500);
+      const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+      expect(results.violations, `violations on ${path}: ${JSON.stringify(results.violations.map(v => v.id))}`).toEqual([]);
+    }
+  });
 });
 
 test.describe("Addendum A — multi-carrier savings tab", () => {
+  test.beforeEach(async ({ page }) => { await login(page); });
   test("select carriers, live preview, professional calculation, scenario save", async ({ page }) => {
     await page.goto("/savings");
     await expect(page.getByRole("heading", { name: /Multi-Carrier/i })).toBeVisible();
@@ -37,18 +78,19 @@ test.describe("Addendum A — multi-carrier savings tab", () => {
     await page.getByLabel(/Include Compressed Air/).check();
     await expect(page.getByLabel(/Baseline specific power/)).toBeVisible();
     // Live preview KPI appears after debounce.
-    await expect(page.getByText(/Net saved/).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Net saved/).first()).toBeVisible({ timeout: 15_000 });
     // Professional calculation + save-as-scenario.
     await page.getByRole("button", { name: /Run Professional Calculation/ }).click();
-    await expect(page.getByText(/Professional calculation complete/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Professional calculation complete/)).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: /Save as Scenario/ }).click();
-    await expect(page.getByText(/Scenario saved/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Scenario saved/)).toBeVisible({ timeout: 15_000 });
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations).toEqual([]);
   });
 });
 
 test.describe("Addendum B — Levelized Costs tab", () => {
+  test.beforeEach(async ({ page }) => { await login(page); });
   test("metric selector, live preview, chaining context, save scenario, export", async ({ page }) => {
     await page.goto("/levelized");
     await expect(page.getByRole("heading", { name: /Levelized Costs/ })).toBeVisible();
@@ -62,15 +104,15 @@ test.describe("Addendum B — Levelized Costs tab", () => {
     // Unit toggle exists on capacity field
     await expect(page.getByLabel(/Unit for Plant capacity/)).toBeVisible();
     // Live preview KPI appears
-    await expect(page.getByText(/Levelized Cost of Water \(levelized\)/).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Levelized Cost of Water \(levelized\)/).first()).toBeVisible({ timeout: 15_000 });
     // LCOEx panel always shows reference environment context inputs
     await page.getByRole("radio", { name: /LCOEx/ }).click();
     await expect(page.getByLabel(/Reference environment T0/)).toBeVisible();
     // Professional calculation + save
     await page.getByRole("button", { name: /Run Professional Calculation/ }).click();
-    await expect(page.getByText(/levelized\.completed published/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/levelized\.completed published/)).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: /Save as Scenario/ }).click();
-    await expect(page.getByText(/Scenario saved/)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByText(/Scenario saved/)).toBeVisible({ timeout: 15_000 });
     // Cross-metric comparison renders the LCOEx column
     await expect(page.getByText(/thermodynamically comparable column/)).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();

@@ -1,6 +1,11 @@
 "use client";
 import Link from "next/link";
+import { useId } from "react";
+import { CircleHelp } from "lucide-react";
 import type { ParamField } from "@/lib/techMeta";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { cn } from "@/lib/utils";
 
 /** Module page shell: title, purpose, standards badges, contextual Help link (WCAG 3.2.6). */
 export function ModuleShell({ title, moduleCode, helpSlug, purpose, standards, children }: {
@@ -8,13 +13,14 @@ export function ModuleShell({ title, moduleCode, helpSlug, purpose, standards, c
 }) {
   return (
     <section aria-labelledby="mod-title">
-      <div className="flex" style={{ justifyContent: "space-between" }}>
+      <div className="flex items-start justify-between gap-3">
         <div>
           <p className="crumb">EEFA · Module {moduleCode}</p>
           <h1 id="mod-title">{title}</h1>
         </div>
-        <Link className="helpq" href={`/help/${helpSlug}`} aria-label={`Open Help for ${title}`}
-          style={{ display: "grid", placeItems: "center", textDecoration: "none", background: "var(--brand)", color: "var(--brand-ink)", fontWeight: 800, fontSize: 18 }}>?</Link>
+        <Link className="helpq" href={`/help/${helpSlug}`} aria-label={`Open Help for ${title}`}>
+          <CircleHelp className="h-5 w-5" aria-hidden="true" />
+        </Link>
       </div>
       <p className="lead">{purpose}</p>
       <p className="badges" aria-label="Standards applied">{standards.map(s => <span key={s} className="badge">{s}</span>)}</p>
@@ -25,22 +31,37 @@ export function ModuleShell({ title, moduleCode, helpSlug, purpose, standards, c
 
 export function KpiCard({ label, value, sub, tone }: { label: string; value: string; sub?: string; tone?: "pos" | "neg" }) {
   return (
-    <div className="card kpi"><div className="label">{label}</div>
-      <div className={`kpi-value num ${tone === "pos" ? "pos" : tone === "neg" ? "neg" : ""}`}>{value}</div>
-      {sub && <div className="hint">{sub}</div>}</div>
+    <div className="card">
+      <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className={cn("kpi-value num", tone === "pos" && "pos", tone === "neg" && "neg")}>{value}</div>
+      {sub && <div className="hint">{sub}</div>}
+    </div>
   );
 }
 
+/** Labelled numeric input (shadcn Input + Radix Label) with hint wired via
+    aria-describedby and a stable htmlFor association (WCAG 1.3.1, 3.3.2, 4.1.2). */
 export function NumField({ label, unit, hint, value, onChange, min, max, step }: {
   label: string; unit?: string; hint?: string; value: number;
   onChange: (v: number) => void; min?: number; max?: number; step?: number;
 }) {
+  const id = useId();
+  const hintId = hint ? `${id}-hint` : undefined;
   return (
-    <label className="field">{unit ? `${label} (${unit})` : label}
-      <input type="number" value={Number.isFinite(value) ? value : 0} min={min} max={max} step={step ?? "any"}
-        onChange={e => onChange(parseFloat(e.target.value))} aria-describedby={hint ? undefined : undefined} />
-      {hint && <span className="hint">{hint}</span>}
-    </label>
+    <div className="flex flex-col gap-1.5">
+      <Label htmlFor={id}>{unit ? `${label} (${unit})` : label}</Label>
+      <Input
+        id={id}
+        type="number"
+        value={Number.isFinite(value) ? value : 0}
+        min={min}
+        max={max}
+        step={step ?? "any"}
+        aria-describedby={hintId}
+        onChange={e => onChange(parseFloat(e.target.value))}
+      />
+      {hint && <span id={hintId} className="hint">{hint}</span>}
+    </div>
   );
 }
 

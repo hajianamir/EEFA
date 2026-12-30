@@ -74,3 +74,10 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - API: unified error envelope with codes/field_errors/request_id (+ legacy `detail` mirror); `/api/v1` aliases (health/ready/auth/projects/audit/outbox); `X-Request-ID` echo; structured JSON logs.
 - Single version truth: `backend/pyproject.toml` 1.4.0 feeds FastAPI/health/CLI; frontend package.json mirrors.
 - Tests: +16 Phase-B (auth, envelope, dispatcher, dead-letter, redaction, Alembic smoke, CLI version); legacy API tests migrated to real JWT logins. Suite 129 passed; ruff clean; import-linter 4/4 KEPT; coverage 84%. Milestone: `docs/milestones/phase-b-backend-hardening.md`.
+
+## 1.5.0 — 2026-12-30 (Phase C: frontend rebuild, D23–D28)
+- Mandated stack: Tailwind CSS v4 + shadcn/ui components on Radix (Slot/Label/Select/Switch/Tabs), TanStack Query + Table (v8 pinned), Plotly charts replacing Recharts on all six chart pages (dependency removed), react-hook-form + zod forms (login, LCOE with backend-mirrored ranges).
+- Design tokens (CSS variables, light/dark) drive the whole UI; WCAG 2.2 AA work: skip link, focus rings, 40px targets, labelled fields with describedby hints, chart text alternatives, aria-current/alerts.
+- Auth UX: `/login` page, JWT-aware API client (`lib/api.ts`) with unified error-envelope parsing and 401 re-login routing, route guard, current-user display from `/api/v1/me`; removed the misleading client-side role switcher (authority is the token role); Monte Carlo SSE uses `?access_token=`.
+- Playwright + axe-core E2E spec rewritten for the JWT flow (`npm run e2e`); execution pending a browser environment (recorded honestly, Phase D wires it into the compliance gate).
+- Version 1.5.0 across pyproject/frontend/health. Build: 26 routes; typecheck clean; full-stack smoke: login → cashflow NPV matches Phase-A golden; unauthenticated → 401. Milestone: `docs/milestones/phase-c-frontend-rebuild.md`.
