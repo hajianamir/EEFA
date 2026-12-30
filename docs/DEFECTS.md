@@ -1,0 +1,18 @@
+# DEFECTS — findings from the 2026-12-30 independent verification audit
+
+Evidence standard: file + line + live-run output (see `docs/VERIFICATION_REPORT.md`).
+Status: OPEN until closed by a failing-before/passing-after test + gate evidence.
+
+| ID | Title | Evidence | Severity |
+|---|---|---|---|
+| F1 | Phase E milestone claims README WCAG line was qualified; edit was lost (same-file parallel-edit race) | `git show b9b7ea9:README.md` and `git show 2bbd1bb:README.md` both show unqualified line 39/41; current README:41 identical | Medium (false completion claim) |
+| F2 | PyYAML (runtime), mypy + jsonschema (dev) undeclared in `backend/pyproject.toml`; present in sandbox venv only because installed manually in Phase D | `grep -ciE "yaml\|jsonschema\|mypy" backend/pyproject.toml` → 0; `pip show` lists all three in `.venv`; `carbon.py:28` comment asserts "PyYAML is a backend dependency" | High (clean-env breakage) |
+| F3 | `POST /api/monte-carlo` drops the `correlations` parameter (engine supports copula; API doesn't forward) | `main.py:179-182` — no `correlations=` argument; `risk.py:229` accepts it | Low |
+| F4 | Audit-actor integrity: raw `x_actor` header used as actor on carrier calculate/aggregate/export endpoints; all routes still declare vestigial `x_user_role`/`x_actor` params | `main.py` `v1_carrier_calculate`, `v1_savings_aggregate`, `v1_savings_export` pass `x_actor` to `emit`; `security.require_role` ignores header for authz (`security.py:70`) | Low (attribution only) |
+| F5 | `/api/lcoe` (+valcoe/firm) silently default `technology="solar_pv"` when omitted | `main.py:144` `p.get("technology", "solar_pv")` | Low |
+| F6 | Calc-module coverage below DoD ≥85% lines / ≥75% branches | Live coverage run 2026-12-30: lcof.py 37%, lcoa.py (formulas) 40%, lcoex.py (formulas) 45%, risk.py 74%, valuation.py 79%; pyproject gate is 70% total | Medium |
+| F7 | Compliance gate milestone check requires A–D docs only, not phase-E | `scripts/check_compliance.py` `check_milestones()` names list | Low |
+| F8 | 10 inert `eslint-disable` comments in frontend source; ESLint not installed | grep frontend/app → 10 hits; `frontend/package.json` has no eslint | Low |
+
+Closed defects from earlier audits live in `docs/VERIFICATION_REPORT.md` verdicts
+and `docs/milestones/`.
