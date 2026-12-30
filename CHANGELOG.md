@@ -1,0 +1,60 @@
+# Changelog
+
+## 1.0.0 — 2026-12-30 (phase one)
+
+- Deep-research loop completed BEFORE implementation: `docs/RESEARCH_FOUNDATION.md`
+  (verified editions/URLs for OECD-NEA/EPRI 2025, IRENA 2024, IEA VALCOE, EN 17463,
+  ISO/TS 14076:2025, ICVCM/Verra/GS, BIS Genesis 2.0, IFRS Dec-2024 amends, IPCC AR6,
+  WCAG 2.2/EN 301 549). Item flagged **pending verification**: T/SZFCC 013-2025 primary
+  text not located publicly — CBDC design follows BIS Genesis instead (brief §13 rule).
+- Backend engine + FastAPI API, SQLite repository with Outbox + Audit, roles
+  (analyst/reviewer/manager, manager-only approval), SSE Monte Carlo progress,
+  DOCX/PDF/XLSX/HTML reports with automated driver narrative.
+- Frontend: Next.js App Router + Recharts dashboard, scenario manager, Help Center
+  with formulas/standards/glossary, WCAG-oriented design tokens (light/dark).
+- Interpretation decisions (brief §13): (1) default discount rate 7% (IEA 2020
+  harmonisation) with NEA/EPRI-2025 5% documented; base LCOE excludes carbon price
+  unless `carbon_price_t` > 0 (NEA/EPRI medians include 50 USD/t — deviation documented).
+  (2) SQLite default with Postgres swap path (brief §4.4 fallback). (3) numpy-financial
+  latest requires Python ≥3.13 → native NPV/IRR implementation (verified against
+  hand calculations).
+- Self-correction loop: fixed year-0 LCOE generation, working-capital recovery
+  double-count (balance-sheet check), sculpted-debt sizing on after-tax CFADS.
+  All 18 backend tests pass; frontend production build passes.
+
+## 1.1.0 — 2026-12-30 (review restructure: true modularity)
+
+Review feedback addressed: the platform was a single-page UI over one engine file.
+- Backend split into 13 packages under `backend/app/modules/` (assumptions, valuation,
+  finance, savings, carbon, risk, rov, environmental, operations, climate, decision,
+  connectors, reporting) + `MODULES` registry exposed at `GET /api/modules`.
+  `engine.py` is now a facade only. New `test_modules.py` verifies every package/API.
+- Frontend rebuilt as a multi-page modular app (24 routes): sidebar navigation by
+  spec section, one page per module (LCOE/VALCOE/Firm-LCOS, Savings, Carbon/CBDC,
+  Finance, Pro-Forma, Environmental, Sensitivity, Monte Carlo, ROV, Dispatch,
+  Forecast, Climate, MCDA/Portfolio, Data+GIS, Assumptions, Scenarios, Governance,
+  Reports).
+- Dynamic behaviour: top-bar Technology + Energy-Carrier selectors (Zustand store)
+  drive per-technology parameter sub-forms with technology-specific fields/units/
+  defaults (`lib/techMeta.ts`, 14 technologies) and carrier-specific units everywhere
+  (MWh/GJ/MWh_th/Sm³/m³). Conditional fields appear contextually (declining-balance
+  rate, sculpted-DSCR target, direct-measurement requirement…).
+- Help Center rebuilt: 19 full articles (`lib/helpFull.ts`) at `/help/<slug>` — purpose,
+  input tables (unit/default/required), all formulas, standards with URLs, worked
+  examples with steps, interpretation, limitations; searchable index + glossary.
+- Verification: 20/20 pytest, Next production build (24 routes), all routes HTTP 200,
+  new-module endpoints (mcda/portfolio/rov/dispatch/forecast/gis/climate/proforma) smoke-tested live.
+
+## 2026-12-30 — Addendum A: Multi-Carrier Energy Coverage & Savings Tab (v1.2.0-addendum)
+- 22 carriers as first-class modules (`backend/app/modules/carriers/`): electricity, 6 water sources, natural gas, compressed air, 10 fuels incl. biofuels/SAF, hydrogen (grey/blue/green), heat, cooling. Canonical `CarrierBase` interface (A2) with cited defaults (A7/A11).
+- Water source type mandatory — generic `water` rejected with explicit error (A11). Out-of-published-range values warn and are recorded in traces/report appendix.
+- New `savings` package: `aggregate_savings()` with finance_ready mapping (NPV/IRR/DSCR), carbon coupling (tCO₂e + revenue), VALCOE coupling; legacy `carrier_savings` retained. Old `savings.py` file replaced by package (name collision resolved deliberately).
+- API v1: carriers list/schema/preview/calculate, savings aggregate/save-as-scenario (201)/get/export (XLSX+PDF). `savings.completed` Outbox events; reports gained Multi-Carrier Savings sections in all formats.
+- Frontend Savings tab rebuilt: schema-driven multi-carrier cards, unit toggles, debounced live preview, tornado, professional calculation, save-as-scenario, export. 8 new carrier Help articles; `docs/help/carriers/`; STANDARDS/COMPLIANCE/manual updates; milestone record `docs/milestones/addendum-carriers.md`.
+- Tests: +19 carrier golden/integration tests → 39 passed. Frontend build success (24 routes).
+
+## 2026-12-30 — Addendum B: Specialized Levelized Cost Metrics (v1.3.0-addendum)
+- Six first-class levelized metrics in `backend/app/modules/levelized/` with pure `formulas/`: LCOH-Heat (IEA SHC Task 54 discounted + CRF forms; 18 technologies, 3 temperature grades, mandatory heat-source type), LCOH-H2 (12 pathways, grid/dedicated-renewable selector, mandatory stack-replacement annualization), LCOF (10 fuel pathways, LHV denominator, mandatory carbon source + allocation method with ±0.1% consistency), LCOW (12 water sources — source type mandatory — product-water denominator, CRF/NPC forms), LCOA (9 pathways, on-site vs purchased H2, ASU + Haber-Bosch, CCS lines), LCOEx (Kocher et al. EES 2026 framework; Szargut chemical exergy; chaining from any upstream metric/scenario).
+- API v1 under `/api/v1/levelized` (list/schema/preview/calculate/lcoex-from-upstream/save-as-scenario/get/export); `levelized.completed` (+ `lcow.completed`, `lcoh_h2.completed`) Outbox events; saved scenarios inject finance margin lines into cash flow; carbon_ready intensities; Reports gained a Levelized Costs section.
+- Frontend: new "Levelized Costs" tab + sidebar group — metric cards, schema-driven inputs with pathway presets and unit toggles, live preview with trace/citations, cross-metric comparison with LCOEx column + chart, LCOEx chaining panel, professional calculation, save-as-scenario, XLSX/PDF export.
+- Reference tests: Task 54 goldens reproduced (13.9/11.9 ct/kWh), IEA GHR H2 bands, IRENA ammonia bands, SWRO LCOW band, Kocher Table-1 NG identity, LCOEx electricity identity ±0.1%. Suite: 71 passed. Docs: STANDARDS Addendum B, help articles + `docs/help/levelized/`, compliance rows 18–25, manual regenerated, milestone `docs/milestones/addendum-levelized.md`.
