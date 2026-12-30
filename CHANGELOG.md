@@ -104,7 +104,7 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - **Wired-or-removed**: `scripts/check_wired.py` import-graph reachability
   gate added to the compliance gate (22/23; only D33 open by design).
 - **F2**: declared pyyaml/mypy/jsonschema/types-PyYAML; lockfile regenerated.
-- Evidence: docs/milestones/phase-B.md. Suite 160 passed.
+- Evidence: docs/milestones/phase-B.md. Suite 160 passed. Commit `e054ff4`.
 
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 
