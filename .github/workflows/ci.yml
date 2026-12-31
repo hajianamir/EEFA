@@ -109,10 +109,10 @@ jobs:
           print("PostgreSQL smoke OK:", health.json()["database"])
           PYEOF
 
-      - name: Set up Node 20
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
@@ -191,10 +191,10 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Set up Node 20
+      - name: Set up Node 22
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Run start.bat (installs, builds, starts servers)
         shell: cmd
