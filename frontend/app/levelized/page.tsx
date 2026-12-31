@@ -455,7 +455,7 @@ export default function LevelizedPage() {
                 <summary>
                   <strong>Breakdown / trace</strong> — CAPEX, OPEX, CRF, denominator, citations
                 </summary>
-                <div className="tablewrap">
+                <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
                   <table>
                     <caption>Calculation intermediates for {r.display_name}</caption>
                     <thead>
@@ -508,7 +508,7 @@ export default function LevelizedPage() {
               ))}
             </div>
           </fieldset>
-          <div className="tablewrap" style={{ marginTop: 10 }}>
+          <div className="tablewrap" style={{ marginTop: 10 }} tabIndex={0} role="region" aria-label="Scrollable table region">
             <table>
               <caption>Cross-metric comparison — LCOEx is the thermodynamically comparable column (USD/kWh_ex); never compare raw units across metrics</caption>
               <thead>

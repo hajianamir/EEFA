@@ -430,7 +430,7 @@ export default function SavingsPage() {
       ))}
 
       <h2>3 · Scenario comparison &amp; sensitivity</h2>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
         <table>
           <caption>Baseline vs project by carrier — live preview (USD, canonical units)</caption>
           <thead>

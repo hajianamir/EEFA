@@ -25,7 +25,7 @@ export default function HelpArticlePage() {
       <p className="lead">{a.purpose}</p>
 
       <h2>Inputs and required parameters</h2>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
         <table>
           <caption>{a.title}: inputs, units and defaults</caption>
           <thead>

@@ -34,7 +34,7 @@ function DataTable<T>({ caption, columns, data }: { caption: string; columns: Co
   // eslint-disable-next-line react-hooks/incompatible-library -- TanStack useReactTable instance is not memoizable; React Compiler is not enabled
   const table = useReactTable({ data, columns, getCoreRowModel: getCoreRowModel() });
   return (
-    <div className="tablewrap">
+    <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
       <table>
         <caption>{caption}</caption>
         <thead>

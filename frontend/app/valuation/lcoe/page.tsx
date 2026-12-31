@@ -194,7 +194,7 @@ export default function LcoePage() {
           layout={{ xaxis: { title: "Technology (sorted cheapest first)", tickangle: -30 }, yaxis: { title: "LCOE (USD/MWh)" } }}
           height={320}
         />
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
           <table>
             <caption>LCOE by technology (USD/MWh)</caption>
             <thead>

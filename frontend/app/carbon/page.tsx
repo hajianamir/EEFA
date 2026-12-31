@@ -206,7 +206,7 @@ export default function CarbonPage() {
             </button>
           </div>
           {cbdc && (
-            <div className="tablewrap">
+            <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
               <table>
                 <caption>Hash-chained settlement ledger</caption>
                 <thead>

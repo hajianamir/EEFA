@@ -41,7 +41,7 @@ export default function AssumptionsRegistryPage() {
       </p>
       <ErrorNotice msg={err} />
       {data && (
-        <div className="tablewrap" style={{ marginTop: 12 }}>
+        <div className="tablewrap" style={{ marginTop: 12 }} tabIndex={0} role="region" aria-label="Technology assumptions registry table">
           <table>
             <caption>EEFA assumptions registry — {techs.length} technologies</caption>
             <thead>

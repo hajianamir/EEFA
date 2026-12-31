@@ -31,7 +31,7 @@ export default function AssumptionsPage() {
           Assumption version: <strong>{assump.version}</strong>
         </p>
       )}
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
         <table>
           <caption>Technology default parameters (live from /api/assumptions)</caption>
           <thead>
@@ -63,7 +63,7 @@ export default function AssumptionsPage() {
         </table>
       </div>
       <h2>Backend module registry (13 packages)</h2>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
         <table>
           <caption>app.modules.* packages and their public APIs</caption>
           <thead>

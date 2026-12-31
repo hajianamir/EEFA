@@ -65,7 +65,7 @@ export default function DecisionPage() {
       <KpiCard label="MCDA winner" value={r?.ranking?.[0]?.alternative || "—"} sub={r ? `score ${fmt2(r.ranking[0].score)} / 100` : ""} tone="pos" />
       <div className="card" style={{ marginTop: 12 }}>
         <h3 style={{ marginTop: 0 }}>MCDA — score each alternative 0–100</h3>
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
           <table>
             <caption>Criteria scores and weights</caption>
             <thead>
@@ -132,7 +132,7 @@ export default function DecisionPage() {
 
       <div className="card" style={{ marginTop: 12 }}>
         <h3 style={{ marginTop: 0 }}>Portfolio optimisation under a capital budget</h3>
-        <div className="tablewrap">
+        <div className="tablewrap" tabIndex={0} role="region" aria-label="Scrollable table region">
           <table>
             <caption>Candidate projects (edit NPV / CAPEX)</caption>
             <thead>
