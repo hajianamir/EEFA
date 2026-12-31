@@ -10,3 +10,4 @@ backend/reports/
 *.db-shm
 .coverage
 logs/.coverage-bar.json
+*.egg-info/
