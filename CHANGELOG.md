@@ -244,3 +244,4 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
   proforma page crash when the cash-flow tab was opened before first fetch
   resolved; stale-response races on rapidly edited inputs). Playwright/axe
   coverage runs in CI as before.
+- Commit `e8cda6c` (Phase F typing + effects restructure); gate 29/29 local; CI evidence in `docs/milestones/phase-f-frontend-hygiene.md`.
