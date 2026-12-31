@@ -145,7 +145,7 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - **D29/D30**: structured CITATIONS in assumptions.py (parity-tested vs YAML),
   /api/assumptions serves citations, /help/assumptions registry page,
   reports carry citation appendices (no raw JSON dumps).
-- Evidence: docs/milestones/phase-D.md. Gate 28/29 (D33 by design).
+- Evidence: docs/milestones/phase-D.md. Gate 28/29 (D33 by design). Commit 5c04c55.
 
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 

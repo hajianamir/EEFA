@@ -201,6 +201,18 @@ jobs:
         continue-on-error: true
         run: start.bat
 
+      - name: Bootstrap log tail as annotations (api-visible diagnostics)
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          if (Test-Path logs\bootstrap.log) {
+            Get-Content logs\bootstrap.log -Tail 80 | ForEach-Object {
+              $msg = $_.Replace('%','%25').Replace(',','%2C').Replace(':','%3A')
+              Write-Output "::error title=bootstrap-log::$msg"
+            }
+          } else { Write-Output "::error title=bootstrap-log::logs/bootstrap.log missing" }
+          Get-ChildItem frontend -Name | ForEach-Object { Write-Output "::error title=frontend-dir::$_" }
+
       - name: Probe bootstrap log (diagnostics)
         shell: cmd
         continue-on-error: true
