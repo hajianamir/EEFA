@@ -18,7 +18,7 @@ def _profile(kind: Any, seed: Any=7) -> Any:
         out.append(min(1.0, max(0.0, v)))
     return out
 
-def dispatch(technology: Any, capacity_mw: Any, demand_mw: Any=100.0, storage_mwh: Any=0.0, storage_power_mw: Any=0.0, round_trip_efficiency: Any=0.88, dsm_shiftable_pct: Any=0.0) -> Any:
+def dispatch(technology: Any, capacity_mw: Any, demand_mw: Any=100.0, storage_mwh: Any=0.0, storage_power_mw: Any=0.0, round_trip_efficiency: Any=0.88, dsm_shiftable_pct: Any=0.0) -> dict[str, Any]:
     prof = _profile(technology); cap_mw = float(capacity_mw)
     soc = storage_mwh * 0.5; gen_tot = served = curt = charged = discharged = 0.0; sample = []
     eff_c = math.sqrt(round_trip_efficiency); eff_d = eff_c

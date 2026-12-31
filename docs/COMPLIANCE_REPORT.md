@@ -6,7 +6,7 @@ with the reason and the upgrade path. No citations are fabricated.
 
 ## Test evidence (this build)
 
-- `pytest backend/tests -q` → **113 passed** (20 base + 19 carrier (A10) + 32 levelized (B8) + 42 Phase-A remediation (D1–D15)) (engine golden/hand-calc tests + API/integration:
+- `pytest` (backend/tests + per-package enforcement suites) → **191 passed** at enforcement Phase D (legacy suites + Phase A–D enforcement tests; see Enforcement section below) (engine golden/hand-calc tests + API/integration:
   project→scenario→compare→approve→report flow, role enforcement, carbon 422 enforcement).
 - `npm run build` (Next.js 16.5.3, TypeScript strict) → **compiled successfully**.
 - Live smoke: backend `/api/health` OK; frontend HTTP 200; `/api/cashflow` via the Next
@@ -128,7 +128,7 @@ Details: `docs/milestones/phase-c-frontend-rebuild.md`.
 | Req | Item | Status | Evidence |
 |---|---|---|---|
 | D29 | Structured citations: assumptions registry YAML+JSON-Schema; every tech parameter cited (standard, edition, locator, retrieved 2026-12-30); global constants (8760h, T₀/p₀, Szargut exergy 11 substances); parity test vs code | **FIXED** | `docs/assumptions/assumptions.yaml` (schema-validated), `docs/assumptions/assumptions.schema.json`, `test_d29_*` ×7 |
-| D30 | Claims matrix mapping every user-facing claim to STD-IMPL / LABELED-HEURISTIC / SIMULATION evidence; 3 rows honestly PARTIAL | **FIXED** | `docs/CLAIMS_MATRIX.md` (18 rows) |
+| D30 | Claims matrix mapping every user-facing claim to STD-IMPL / LABELED-HEURISTIC / SIMULATION evidence; 3 rows honestly PARTIAL | **FIXED** | `docs/STANDARDS_CLAIMS_MATRIX.md` (18 rows) |
 | D31 | Machine-verifiable compliance: `scripts/check_compliance.py` — 22 checks incl. registry parity, version truth, BLOCKERS, live API probe, all §7 gates; exit 0 | **FIXED** | gate output: 22/22 PASS (logs/test-loop.log) |
 | D32 | Quality gates: pytest+coverage≥70 (actual 84%), ruff clean, **mypy --strict 0 errors entire backend** (470→0; typed Mapped models), bandit 0, import-linter 4/4 KEPT, npm audit 0, pip-audit clean modulo 1 documented no-fix exception (pillow CVE-2026-137940, no fixed release exists) | **FIXED** | gate §D32 lines; exception waived explicitly in code with rationale |
 | D33 | Convergence: per-phase test-loop logs, BLOCKERS.md created empty and enforced; per-phase milestone docs | **FIXED** | `logs/test-loop.log`, `docs/milestones/phase-{a,b,c,d}-*.md`, `docs/BLOCKERS.md` |
@@ -152,4 +152,20 @@ Phase-D fixes beyond the checklist: two silent except-pass sites now log
 
 All phases A–E complete. Remaining items are the three environment-bound
 verifications above (browser execution, Windows host, live PostgreSQL),
-tracked as PARTIAL in `docs/CLAIMS_MATRIX.md`.
+tracked as PARTIAL in `docs/STANDARDS_CLAIMS_MATRIX.md`.
+
+
+## Enforcement programme (post-1.7.0) — Phases A–D verdicts
+
+Supersedes the per-phase tables above where they conflict. Evidence:
+`docs/milestones/phase-A.md`, `phase-B.md`, `phase-C.md`, `phase-D.md`;
+gate `scripts/check_compliance.py` + `scripts/check_coverage.py` +
+`scripts/check_wired.py` (all checks 25/26+; D33 open until Phase E re-audit
+clears BLOCKERS).
+
+| Phase | Verdict | Key evidence |
+|---|---|---|
+| A (N5/D16/D9/D33/F6) | FIXED | `backend/app/modules/finance/tests`, per-package enforcement suites; D9 unknown-carrier 422 live |
+| B (D21/D20/D11/F2/F3/F4/F5) | FIXED | `test_d13_api_correlations_forwarded`, `test_d11_lcoe_requires_technology`, `test_d20_lcoe_unknown_key_rejected`, `test_d19_actor_header_spoof_not_in_audit`, `test_wired_checker_detects_orphan` |
+| C (D23/D24/D25/D26/D28/F8) | FIXED | `frontend/components/ui.test.tsx` (7 vitest tests: NaN guard, aria-invalid/error association, No-data row); `npm run lint` 0 errors; Clerk deviation recorded in STANDARDS + STANDARDS_CLAIMS_MATRIX row 14 |
+| D (D31/D32/N2/N6/N7/F1/F6/F7) | FIXED (CI execution pending first workflow run) | `.github/workflows/ci.yml`; `scripts/check_coverage.py` bar ≥85/75 on 7 calc packages; `test_d32_gate_rejects_phantom_test_reference`; branch tests in `test_phase_d_enforcement.py` (levelized branches 60.2% → 88.3%) |

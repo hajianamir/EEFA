@@ -1,6 +1,6 @@
 # Energy Economy & Financial Analysis (EEFA)
 
-Production-grade techno-economic analysis for energy investments: LCOE / VALCOE / Firm
+Techno-economic analysis platform for energy investments: LCOE / VALCOE / Firm
 LCOE / LCOS, full project finance (NPV, IRR, DSCR, LLCR, sculpted debt), carbon credits
 under ICVCM CCP rules with simulated CBDC settlement, Monte Carlo risk, real options,
 pro-forma statements, environmental (Social LCOE) analysis, dispatch/forecasting,
@@ -28,17 +28,19 @@ npm --prefix frontend install && npm --prefix frontend run dev   # http://localh
 ## Layout
 
 `backend/app/engine.py` (calculation-engine facade over `backend/app/modules/`) ·
-`backend/app/main.py` (composition root: FastAPI routes, error envelope, SSE) ·
+`backend/app/main.py` (composition root) + `backend/app/routers/` (HTTP routes) ·
 `backend/app/core/` (config, typed SQLAlchemy models, security/JWT, logging) ·
 `backend/app/repositories.py` + `outbox.py` (transactional persistence) ·
-`frontend/app` (Next.js UI) · `docs/` (STANDARDS, CLAIMS_MATRIX, ARCHITECTURE,
+`frontend/app` (Next.js UI) · `docs/` (STANDARDS, STANDARDS_CLAIMS_MATRIX, ARCHITECTURE,
 COMPLIANCE_REPORT, milestones) · `start.bat`/`stop.bat` · `scripts/check_compliance.py`.
 
 ## Standards
 
 OECD-NEA/EPRI 2025 · IRENA 2024 · IEA VALCOE · EN 17463 VALERI · ISO/TS 14076:2025 ·
 ICVCM CCP / Verra VCS v5 / Gold Standard · BIS Project Genesis · IFRS 9/7 (Dec-2024
-amendments) · IPCC AR6 SSP · WCAG 2.2 AA / EN 301 549. Details: `docs/STANDARDS.md`.
+amendments) · IPCC AR6 SSP · WCAG 2.2 AA / EN 301 549 (accessibility features implemented;
+automated axe verification is CI-bound — see `docs/STANDARDS_CLAIMS_MATRIX.md` row 13).
+Details: `docs/STANDARDS.md`.
 
 > Simulation notice: carbon/CBDC settlement is modelled (hash-chained ledger, DvP logic)
 > — no real registry, blockchain or CBDC transaction is executed.

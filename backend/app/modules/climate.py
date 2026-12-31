@@ -11,7 +11,7 @@ SSP = {
  "SSP3-7.0": dict(warming_2100=3.6, flood_mult=1.4, storm_mult=1.25, heat_mult=1.6, gen_loss_pct=7.0, opex_uplift_pct=9.0),
  "SSP5-8.5": dict(warming_2100=4.4, flood_mult=1.7, storm_mult=1.4, heat_mult=2.0, gen_loss_pct=10.0, opex_uplift_pct=14.0),
 }
-def climate_resilience(scenario: Any, annual_generation_mwh: Any, annual_opex: Any, discount_rate: Any=0.07, years: Any=25, adaptation_cost: Any=0.0, adaptation_loss_reduction_pct: Any=50.0) -> Any:
+def climate_resilience(scenario: Any, annual_generation_mwh: Any, annual_opex: Any, discount_rate: Any=0.07, years: Any=25, adaptation_cost: Any=0.0, adaptation_loss_reduction_pct: Any=50.0) -> dict[str, Any]:
     if scenario not in SSP: raise KeyError(f"Unknown SSP scenario {scenario}")
     s = dict(SSP[scenario]); loss_mwh = annual_generation_mwh * s["gen_loss_pct"]/100.0
     adapted_loss = loss_mwh * (1 - adaptation_loss_reduction_pct/100.0) if adaptation_cost > 0 else loss_mwh

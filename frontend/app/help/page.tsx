@@ -16,6 +16,10 @@ export default function HelpIndex() {
         example, interpretation guidance and known limitations. A downloadable manual is generated at <code>docs/USER_MANUAL.pdf</code> in the repository. Use
         the <strong>?</strong> button on any module screen for context-sensitive help.
       </p>
+      <p>
+        <Link href="/help/assumptions">Assumptions &amp; citations registry</Link> — every technology default with its standard, edition, locator and retrieval
+        date.
+      </p>
       <label className="field">
         Search help
         <input

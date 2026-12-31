@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from .. import repositories
 from ..modules.carriers import get_carrier as _get_carrier
+from ..modules.carriers.base import CarrierBase
 from ..modules.carriers import list_carriers as _list_carriers
 from ..modules.savings import aggregate_savings as _aggregate_savings
 from .deps import actor_name, emit
@@ -37,30 +38,30 @@ class SaveScenarioIn(BaseModel):
     base_inputs: dict[str, Any] = {}
 
 
-def _carrier_or_400(carrier_id: str):
+def _carrier_or_400(carrier_id: str) -> CarrierBase:
     try: return _get_carrier(carrier_id)
     except KeyError as ex: raise HTTPException(400, str(ex))
 
 
 @router.get("/api/v1/carriers")
-def v1_carriers():
+def v1_carriers() -> dict[str, Any]:
     summaries = []
     for c in _list_carriers():
         summaries.append({"carrier_id": c["carrier_id"], "display_name": c["display_name"], "icon": c["icon"],
                           "group": c["group"], "description": c["description"], "unit_canonical": c["unit_canonical"],
                           "standards": c["standards"], "field_count": len(c["fields"])})
-    groups: dict[str, list] = {}
+    groups: dict[str, list[str]] = {}
     for s in summaries: groups.setdefault(s["group"], []).append(s["carrier_id"])
     return {"carriers": summaries, "count": len(summaries), "groups": groups,
             "water_note": "Water is registered per source type (water_seawater, water_wastewater, water_well, water_river, water_brackish, water_rain); generic 'water' is rejected — source selection is mandatory."}
 
 
 @router.get("/api/v1/carriers/{carrier_id}/schema")
-def v1_carrier_schema(carrier_id: str):
+def v1_carrier_schema(carrier_id: str) -> dict[str, Any]:
     return _carrier_or_400(carrier_id).describe()
 
 
-def _run_carrier(carrier_id: str, values: dict, emit_event: bool):
+def _run_carrier(carrier_id: str, values: dict[str, Any], emit_event: bool) -> dict[str, Any]:
     carrier = _carrier_or_400(carrier_id)
     try:
         result = carrier.calculate(values or {})
@@ -75,19 +76,19 @@ def _run_carrier(carrier_id: str, values: dict, emit_event: bool):
 
 
 @router.post("/api/v1/carriers/{carrier_id}/preview")
-def v1_carrier_preview(carrier_id: str, body: CarrierCalcIn):
+def v1_carrier_preview(carrier_id: str, body: CarrierCalcIn) -> dict[str, Any]:
     """Live preview — side-effect free (no Outbox event)."""
     return _run_carrier(carrier_id, body.values, False)
 
 
 @router.post("/api/v1/carriers/{carrier_id}/calculate")
-def v1_carrier_calculate(carrier_id: str, body: CarrierCalcIn):
+def v1_carrier_calculate(carrier_id: str, body: CarrierCalcIn) -> dict[str, Any]:
     """Professional calculation — publishes savings.completed to the Outbox."""
     return _run_carrier(carrier_id, body.values, True)
 
 
 @router.post("/api/v1/savings/aggregate")
-def v1_savings_aggregate(body: SavingsAggregateIn):
+def v1_savings_aggregate(body: SavingsAggregateIn) -> dict[str, Any]:
     try:
         agg = _aggregate_savings(body.items, carbon_price_usd_t=body.carbon_price_usd_t)
     except KeyError as ex: raise HTTPException(400, str(ex))
@@ -100,7 +101,7 @@ def v1_savings_aggregate(body: SavingsAggregateIn):
 
 
 @router.post("/api/v1/savings/save-as-scenario", status_code=201)
-def v1_save_as_scenario(body: SaveScenarioIn):
+def v1_save_as_scenario(body: SaveScenarioIn) -> dict[str, Any]:
     try:
         agg = _aggregate_savings(body.items, carbon_price_usd_t=body.carbon_price_usd_t)
     except KeyError as ex: raise HTTPException(400, str(ex))
@@ -122,7 +123,7 @@ def v1_save_as_scenario(body: SaveScenarioIn):
 
 
 @router.get("/api/v1/savings/{scenario_id}")
-def v1_get_savings_scenario(scenario_id: str):
+def v1_get_savings_scenario(scenario_id: str) -> dict[str, Any]:
     row = repositories.get_scenario(scenario_id)
     if not row: raise HTTPException(404, "Savings scenario not found")
     payload = row["payload"]
@@ -140,7 +141,7 @@ class SavingsExportIn(BaseModel):
 
 
 @router.post("/api/v1/savings/export")
-def v1_savings_export(body: SavingsExportIn):
+def v1_savings_export(body: SavingsExportIn) -> FileResponse:
     """Excel/PDF export of a multi-carrier savings calculation (Addendum A6)."""
     try:
         agg = _aggregate_savings(body.items, carbon_price_usd_t=body.carbon_price_usd_t)
@@ -155,7 +156,7 @@ def v1_savings_export(body: SavingsExportIn):
              r["year1_savings_usd"], r["pv_savings_usd"], r["co2e_avoided_t"], r["simple_payback_years"], r["npv_measure_usd"]] for r in agg["carriers"]]
     if body.format == "xlsx":
         from openpyxl import Workbook
-        wb = Workbook(); ws = wb.active; ws.title = "Carrier Savings"
+        wb = Workbook(); ws = wb.active or wb.create_sheet(); ws.title = "Carrier Savings"
         ws.append(["EEFA Multi-Carrier Savings", stamp]); ws.append(head)
         for row in rows: ws.append(row)
         ws.append([]); ws.append(["Year-1 savings USD (total)", agg["totals"]["year1_savings_usd"]])

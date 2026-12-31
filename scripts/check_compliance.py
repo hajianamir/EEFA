@@ -18,8 +18,10 @@ nothing is silently skipped (skips require explicit CLI flags).
 """
 from __future__ import annotations
 
+import ast
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -140,18 +142,79 @@ def check_blockers() -> None:
            f"open items: {open_items}" if open_items else "no open items")
 
 
+def _defined_test_names() -> tuple[set[str], set[str]]:
+    """All defined test function names + test file stems under backend/."""
+    names: set[str] = set()
+    files: set[str] = set()
+    for base in (BACKEND / "tests", BACKEND / "app" / "modules"):
+        for path in base.rglob("test_*.py"):
+            files.add(path.stem)
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8", errors="ignore"))
+            except SyntaxError:
+                continue
+            for node in ast.walk(tree):
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
+                    names.add(node.name)
+    return names, files
+
+
+def compliance_report_refs(text: str) -> list[str]:
+    """D32: every `test_*` token referenced in COMPLIANCE_REPORT.md must resolve.
+
+    Tokens ending in ``_`` are treated as glob prefixes (e.g. ``test_d1_*``);
+    tokens matching a test file stem are file references; all other tokens
+    must be defined test functions. Returns the unresolved tokens.
+    """
+    names, files = _defined_test_names()
+    missing: list[str] = []
+    for tok in sorted(set(re.findall(r"\b(test_[A-Za-z0-9_]+)", text))):
+        if tok.endswith("_"):
+            if not any(n.startswith(tok) for n in names):
+                missing.append(tok)
+        elif tok in files:
+            continue
+        elif tok not in names:
+            missing.append(tok)
+    return missing
+
+
+def check_compliance_report_refs() -> None:
+    path = REPO / "docs" / "COMPLIANCE_REPORT.md"
+    if not path.exists():
+        record("D32 COMPLIANCE_REPORT test refs resolve", False, "docs/COMPLIANCE_REPORT.md missing")
+        return
+    missing = compliance_report_refs(path.read_text(encoding="utf-8"))
+    record("D32 COMPLIANCE_REPORT test refs resolve", not missing,
+           f"phantom refs: {missing}" if missing else "")
+
+
+def check_changelog_hashes() -> None:
+    """N7: every Enforcement-programme CHANGELOG section carries a commit hash."""
+    text = (REPO / "CHANGELOG.md").read_text(encoding="utf-8")
+    sections = re.split(r"(?m)^## ", text)
+    bad = []
+    for sec in sections:
+        if sec.startswith("Enforcement programme"):
+            title = sec.splitlines()[0]
+            if not re.search(r"\b[0-9a-f]{7,40}\b", sec):
+                bad.append(title)
+    record("N7 CHANGELOG enforcement sections carry commit hashes", not bad,
+           f"missing hash: {bad}" if bad else "")
+
+
 def check_milestones() -> None:
     names = ["phase-a-financial-core", "phase-b-backend-hardening",
-             "phase-c-frontend-rebuild", "phase-d-standards-compliance",
+             "phase-c-frontend-rebuild", "phase-d-standards-compliance", "phase-e-verification",
              "phase-A", "phase-B", "phase-C"]
     missing = [n for n in names if not (REPO / "docs" / "milestones" / f"{n}.md").exists()]
-    record("Milestone docs present (A-D)", not missing, f"missing: {missing}" if missing else "A, B, C, D present")
+    record("Milestone docs present (A-E + enforcement)", not missing, f"missing: {missing}" if missing else "all milestone docs present")
 
 
 def check_claims_matrix() -> None:
-    path = REPO / "docs" / "CLAIMS_MATRIX.md"
+    path = REPO / "docs" / "STANDARDS_CLAIMS_MATRIX.md"
     if not path.exists():
-        record("D30 claims matrix present", False, "docs/CLAIMS_MATRIX.md missing")
+        record("D30 claims matrix present", False, "docs/STANDARDS_CLAIMS_MATRIX.md missing")
         return
     text = path.read_text(encoding="utf-8")
     ok = all(k in text for k in ("LABELED-HEURISTIC", "SIMULATION", "STD-IMPL"))
@@ -278,20 +341,26 @@ def main() -> int:
     check_blockers()
     check_milestones()
     check_claims_matrix()
+    check_compliance_report_refs()
+    check_changelog_hashes()
     check_frontend_stack()
     check_backend_deps()
     check_api_probe()
 
     if not skip_gates:
+        cov_json = REPO / "logs" / ".coverage-bar.json"
         gate("D32 pytest + coverage>=70 (pyproject fail_under)",
              [PY, "-m", "pytest", "backend/tests", "backend/app/modules/finance/tests",
              "backend/app/modules/valuation/tests", "backend/app/modules/carbon/tests",
-             "backend/app/modules/risk/tests", "-q", "--cov=backend/app", "--cov-report=term"])
+             "backend/app/modules/risk/tests", "-q", "--cov=backend/app", "--cov-branch",
+             "--cov-report=term", f"--cov-report=json:{cov_json}"])
+        gate("F6 coverage bar >=85% lines / >=75% branches (calc packages)",
+             [PY, "scripts/check_coverage.py", "--json", str(cov_json)])
         gate("D32 ruff F/E9 clean", [PY, "-m", "ruff", "check", "backend/app", "backend/tests"])
         gate("D32 mypy --strict (core + calculation modules)",
              [PY, "-m", "mypy", "--strict", "app/core", "app/repositories.py", "app/outbox.py", "app/cli.py",
               "app/engine.py", "app/modules/finance", "app/modules/valuation", "app/modules/risk",
-              "app/modules/carbon", "app/modules/savings", "app/routers/schemas.py", "app/routers/deps.py"], cwd=BACKEND)
+              "app/modules/carbon", "app/modules/savings", "app/routers", "app/main.py"], cwd=BACKEND)
         # -x */tests/*: per-package enforcement tests live inside app/ now; asserts
         # there are the point of tests (B101), not production-code findings.
         gate("D32 bandit (0 findings)", [PY, "-m", "bandit", "-r", "app", "-q", "-x", "*/tests/*"], cwd=BACKEND)

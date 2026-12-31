@@ -51,8 +51,8 @@ def test_d33_no_dead_if_false_branch_in_finance_formulas() -> None:
 def test_package_identity_engine_facade_matches_package() -> None:
     from app import engine as eng
     from app.modules import finance as fin_pkg
-    assert eng.build_cashflow is fin_pkg.build_cashflow  # type: ignore[attr-defined]
-    assert eng.irr_all is fin_pkg.irr_all  # type: ignore[attr-defined]
+    assert eng.build_cashflow is fin_pkg.build_cashflow
+    assert eng.irr_all is fin_pkg.irr_all
     # private helpers live in formulas.py after the split (also importable pre-split via module attr fallback)
     assert re.search(r"def build_cashflow", pathlib.Path(fin_pkg.__file__).parent.joinpath("service.py").read_text(encoding="utf-8")) \
         if pathlib.Path(fin_pkg.__file__).name == "__init__.py" else True

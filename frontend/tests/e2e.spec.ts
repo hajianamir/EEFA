@@ -123,3 +123,15 @@ test.describe("Addendum B — Levelized Costs tab", () => {
     expect(results.violations).toEqual([]);
   });
 });
+
+test.describe("Phase D — assumptions & citations registry (D29)", () => {
+  test("registry page renders cited defaults from the API", async ({ page }) => {
+    await login(page);
+    await page.goto("/help/assumptions");
+    await expect(page.getByRole("heading", { name: /Assumptions & citations registry/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/OECD-NEA\/EPRI|IRENA/).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("columnheader", { name: /Citation/ })).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations).toEqual([]);
+  });
+});

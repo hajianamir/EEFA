@@ -3,6 +3,8 @@ Authorization is JWT-claims only (routers/deps); no role/actor headers.
 """
 from __future__ import annotations
 
+from typing import Any
+
 import json
 
 from fastapi import APIRouter, HTTPException
@@ -17,7 +19,7 @@ router = APIRouter()
 
 @router.post("/api/projects", status_code=201)
 @router.post("/api/v1/projects", status_code=201)
-def create_project(body: ProjectIn):
+def create_project(body: ProjectIn) -> dict[str, Any]:
     require_role(["analyst", "manager"])
     actor = actor_name()
     result = eng.build_cashflow(body.inputs) if body.inputs.get("technology") else None
@@ -27,7 +29,7 @@ def create_project(body: ProjectIn):
 
 @router.get("/api/projects")
 @router.get("/api/v1/projects")
-def list_projects():
+def list_projects() -> dict[str, Any]:
     out = []
     for r in repositories.list_projects():
         p = json.loads(r["payload"]); ind = None
@@ -39,7 +41,7 @@ def list_projects():
 
 @router.post("/api/projects/{pid}/scenarios", status_code=201)
 @router.post("/api/v1/projects/{pid}/scenarios", status_code=201)
-def add_scenario(pid: str, body: ProjectIn):
+def add_scenario(pid: str, body: ProjectIn) -> dict[str, Any]:
     require_role(["analyst", "manager"])
     sid = repositories.add_scenario(pid, body.name, body.inputs, actor_name())
     if sid is None: raise HTTPException(404, "Project not found")
@@ -49,7 +51,7 @@ def add_scenario(pid: str, body: ProjectIn):
 
 @router.get("/api/projects/{pid}/compare")
 @router.get("/api/v1/projects/{pid}/compare")
-def compare(pid: str):
+def compare(pid: str) -> dict[str, Any]:
     rows = repositories.list_scenarios(pid)
     if not rows: raise HTTPException(404, "Project or scenarios not found")
     out = []
@@ -62,7 +64,7 @@ def compare(pid: str):
 
 @router.post("/api/projects/{pid}/approve")
 @router.post("/api/v1/projects/{pid}/approve")
-def approve(pid: str):
+def approve(pid: str) -> dict[str, Any]:
     require_role(["manager"])
     actor = actor_name()
     if not repositories.approve_project(pid, actor): raise HTTPException(404, "Project not found")
@@ -71,7 +73,7 @@ def approve(pid: str):
 
 @router.get("/api/audit")
 @router.get("/api/v1/audit")
-def audit(limit: int = 100):
+def audit(limit: int = 100) -> dict[str, Any]:
     rows = repositories.list_audit(limit)
     for r in rows:  # keep legacy key names (before_json/after_json) alongside parsed values
         r["before_json"] = r.pop("before"); r["after_json"] = r.pop("after")
@@ -80,5 +82,5 @@ def audit(limit: int = 100):
 
 @router.get("/api/outbox")
 @router.get("/api/v1/outbox")
-def outbox(limit: int = 100):
+def outbox(limit: int = 100) -> dict[str, Any]:
     return {"outbox": repositories.list_outbox(limit)}

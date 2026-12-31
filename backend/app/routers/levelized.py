@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from .. import repositories
 from ..modules.levelized import get_metric as _get_metric
+from ..modules.levelized.base import LevelizedMetricBase
 from ..modules.levelized import list_metrics as _list_metrics
 from .deps import actor_name, emit
 from .reports import REPORTS_DIR
@@ -46,12 +47,12 @@ class LevelizedExportIn(BaseModel):
     format: str = "xlsx"
 
 
-def _metric_or_400(metric_id: str):
+def _metric_or_400(metric_id: str) -> LevelizedMetricBase:
     try: return _get_metric(metric_id)
     except KeyError as ex: raise HTTPException(404, str(ex))
 
 
-def _run_metric(metric_id: str, values: dict, emit_event: bool, scope: str = "calculate"):
+def _run_metric(metric_id: str, values: dict[str, Any], emit_event: bool, scope: str = "calculate") -> dict[str, Any]:
     metric = _metric_or_400(metric_id)
     try:
         result = metric.run(values or {})
@@ -67,7 +68,7 @@ def _run_metric(metric_id: str, values: dict, emit_event: bool, scope: str = "ca
 
 
 @router.get("/api/v1/levelized")
-def v1_levelized_list():
+def v1_levelized_list() -> dict[str, Any]:
     out = []
     for m in _list_metrics():
         out.append({"metric_id": m["metric_id"], "display_name": m["display_name"], "icon": m["icon"],
@@ -77,24 +78,24 @@ def v1_levelized_list():
 
 
 @router.get("/api/v1/levelized/{metric_id}/schema")
-def v1_levelized_schema(metric_id: str):
+def v1_levelized_schema(metric_id: str) -> dict[str, Any]:
     return _metric_or_400(metric_id).describe()
 
 
 @router.post("/api/v1/levelized/{metric_id}/preview")
-def v1_levelized_preview(metric_id: str, body: LevelizedCalcIn):
+def v1_levelized_preview(metric_id: str, body: LevelizedCalcIn) -> dict[str, Any]:
     """Live preview — side-effect free (no Outbox event)."""
     return _run_metric(metric_id, body.values, False)
 
 
 @router.post("/api/v1/levelized/{metric_id}/calculate")
-def v1_levelized_calculate(metric_id: str, body: LevelizedCalcIn):
+def v1_levelized_calculate(metric_id: str, body: LevelizedCalcIn) -> dict[str, Any]:
     """Professional calculation — publishes levelized.completed (+ lcow.completed / lcoh_h2.completed)."""
     return _run_metric(metric_id, body.values, True)
 
 
 @router.post("/api/v1/levelized/lcoex/from-upstream")
-def v1_lcoex_from_upstream(body: LCOExUpstreamIn):
+def v1_lcoex_from_upstream(body: LCOExUpstreamIn) -> dict[str, Any]:
     """Chain LCOEx from an upstream metric/scenario (B2.6/B5).
 
     Resolution order: explicit lcoex_in > saved scenario (value/exergy_factor)
@@ -128,7 +129,7 @@ def v1_lcoex_from_upstream(body: LCOExUpstreamIn):
 
 
 @router.post("/api/v1/levelized/save-as-scenario", status_code=201)
-def v1_levelized_save(body: LevelizedSaveIn):
+def v1_levelized_save(body: LevelizedSaveIn) -> dict[str, Any]:
     result = _run_metric(body.metric_id, body.values, True, scope="save_as_scenario")
     base_inputs = dict(body.base_inputs or {})
     # Finance integration: saved levelized result becomes a carrier_savings line
@@ -154,7 +155,7 @@ def v1_levelized_save(body: LevelizedSaveIn):
 
 
 @router.get("/api/v1/levelized/{scenario_id}")
-def v1_levelized_get(scenario_id: str):
+def v1_levelized_get(scenario_id: str) -> dict[str, Any]:
     row = repositories.get_scenario(scenario_id)
     if not row: raise HTTPException(404, "Levelized scenario not found")
     payload = row["payload"]
@@ -167,14 +168,14 @@ def v1_levelized_get(scenario_id: str):
 
 
 @router.post("/api/v1/levelized/export")
-def v1_levelized_export(body: LevelizedExportIn):
+def v1_levelized_export(body: LevelizedExportIn) -> FileResponse:
     """XLSX/PDF export of one levelized metric (trace + assumptions & citations)."""
     result = _run_metric(body.metric_id, body.values, True, scope="export")
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     _metric_or_400(body.metric_id)  # validate metric_id before export
     if body.format == "xlsx":
         from openpyxl import Workbook
-        wb = Workbook(); ws = wb.active; ws.title = "Levelized Result"
+        wb = Workbook(); ws = wb.active or wb.create_sheet(); ws.title = "Levelized Result"
         ws.append(["EEFA Levelized Cost", result["display_name"], stamp])
         ws.append(["Value", result["value"], result["unit"]])
         ws.append(["Boundary", result["boundary"]])

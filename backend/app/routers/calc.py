@@ -5,6 +5,10 @@ endpoints; legacy CalcIn retained for secondary calculators).
 """
 from __future__ import annotations
 
+from typing import Any
+
+from collections.abc import Iterator
+
 import json
 
 from fastapi import APIRouter, HTTPException
@@ -17,7 +21,7 @@ router = APIRouter()
 
 
 @router.post("/api/lcoe")
-def api_lcoe(body: LcoeIn):
+def api_lcoe(body: LcoeIn) -> dict[str, Any]:
     p = body.payload
     over = {k: v for k, v in p.model_dump(exclude_none=True).items()
             if k not in ("technology", "discount_rate", "carbon_price_t")}
@@ -27,12 +31,12 @@ def api_lcoe(body: LcoeIn):
 
 
 @router.post("/api/valcoe")
-def api_valcoe(body: ValcoeIn):
+def api_valcoe(body: ValcoeIn) -> dict[str, Any]:
     p = body.payload
     t = eng.tech(p.technology)
     base = eng.lcoe_for_technology(p.technology,
             discount_rate=p.discount_rate if p.discount_rate is not None else 0.07)["lcoe_usd_mwh"]
-    def _nz(v, d):
+    def _nz(v: float | None, d: float) -> float:
         return d if v is None else v
     return eng.valcoe(base,
         energy_value_x=_nz(p.energy_value_x, 60), energy_value_system=_nz(p.energy_value_system, 70),
@@ -50,7 +54,7 @@ def api_valcoe(body: ValcoeIn):
 
 
 @router.post("/api/firm-lcoe")
-def api_firm(body: FirmIn):
+def api_firm(body: FirmIn) -> dict[str, Any]:
     p = body.payload
     t = eng.tech(p.technology)
     base = eng.lcoe_for_technology(p.technology)["lcoe_usd_mwh"]
@@ -66,12 +70,12 @@ def api_firm(body: FirmIn):
 
 
 @router.post("/api/lcos")
-def api_lcos(body: LcosIn):
+def api_lcos(body: LcosIn) -> dict[str, Any]:
     return eng.lcos(**body.payload.model_dump(exclude_none=True))
 
 
 @router.post("/api/cashflow")
-def api_cashflow(body: CashflowIn):
+def api_cashflow(body: CashflowIn) -> dict[str, Any]:
     raw = body.payload.model_dump(exclude_none=True)
     if "technology" not in raw:
         raise HTTPException(422, "technology is required")
@@ -79,12 +83,12 @@ def api_cashflow(body: CashflowIn):
 
 
 @router.post("/api/savings")
-def api_savings(body: CalcIn):
+def api_savings(body: CalcIn) -> dict[str, Any]:
     p = body.payload; return eng.carrier_savings(p.get("baseline", {}), p.get("project", {}), p.get("prices", {}))
 
 
 @router.post("/api/carbon")
-def api_carbon(body: CarbonIn):
+def api_carbon(body: CarbonIn) -> dict[str, Any]:
     r = eng.carbon_credits(**body.payload.model_dump())
     if r["errors"]:
         raise HTTPException(422, {"message": "Carbon credit validation failed", "errors": r["errors"]})
@@ -92,26 +96,26 @@ def api_carbon(body: CarbonIn):
 
 
 @router.post("/api/cbdc-settlement")
-def api_cbdc(body: CbdcIn):
+def api_cbdc(body: CbdcIn) -> dict[str, Any]:
     return eng.cbdc_settlement(**body.payload.model_dump())
 
 
 @router.post("/api/sensitivity")
-def api_sens(body: SensitivityIn):
+def api_sens(body: SensitivityIn) -> dict[str, Any]:
     p = body.payload
     return eng.sensitivity(p.inputs, p.params, p.metric)
 
 
 @router.post("/api/monte-carlo")
-def api_mc(body: MonteCarloIn):
+def api_mc(body: MonteCarloIn) -> dict[str, Any]:
     p = body.payload
     return eng.monte_carlo(p.inputs, p.distributions, n=p.n, seed=p.seed, correlations=p.correlations)
 
 
 @router.get("/api/monte-carlo/stream")
-def mc_stream(n: int = 500, seed: int = 42):
+def mc_stream(n: int = 500, seed: int = 42) -> StreamingResponse:
     """SSE live progress while Monte Carlo runs in chunks."""
-    def gen():
+    def gen() -> Iterator[str]:
         yield 'event: progress\ndata: {"pct": 0, "stage": "starting"}\n\n'
         inp = {"technology": "solar_pv", "capacity_kw": 10000, "electricity_price_usd_mwh": 70, "discount_rate": 0.07}
         for i in range(1, 6):
@@ -124,48 +128,48 @@ def mc_stream(n: int = 500, seed: int = 42):
 
 
 @router.post("/api/rov")
-def api_rov(body: CalcIn):
+def api_rov(body: CalcIn) -> dict[str, Any]:
     p = body.payload; return eng.rov_tree(p["tree"], discount_rate=p.get("discount_rate", 0.07), static_npv=p.get("static_npv"))
 
 
 @router.post("/api/environmental")
-def api_env(body: CalcIn): return eng.environmental(**body.payload)
+def api_env(body: CalcIn) -> dict[str, Any]: return eng.environmental(**body.payload)
 
 
 @router.post("/api/proforma")
-def api_proforma(body: CalcIn): return eng.proforma(eng.build_cashflow(body.payload))
+def api_proforma(body: CalcIn) -> dict[str, Any]: return eng.proforma(eng.build_cashflow(body.payload))
 
 
 @router.post("/api/dispatch")
-def api_dispatch(body: CalcIn): return eng.dispatch(**body.payload)
+def api_dispatch(body: CalcIn) -> dict[str, Any]: return eng.dispatch(**body.payload)
 
 
 @router.post("/api/forecast")
-def api_forecast(body: CalcIn):
+def api_forecast(body: CalcIn) -> dict[str, Any]:
     p = body.payload; return {**eng.holt_forecast(p["series"], periods=p.get("periods", 12)),
             "predictive_maintenance": eng.predictive_maintenance_cost(p.get("age_years", 10)) if "age_years" in p else None}
 
 
 @router.post("/api/climate")
-def api_climate(body: CalcIn): return eng.climate_resilience(**body.payload)
+def api_climate(body: CalcIn) -> dict[str, Any]: return eng.climate_resilience(**body.payload)
 
 
 @router.post("/api/mcda")
-def api_mcda(body: CalcIn): return eng.mcda(body.payload["criteria_scores"], body.payload["weights"])
+def api_mcda(body: CalcIn) -> dict[str, Any]: return eng.mcda(body.payload["criteria_scores"], body.payload["weights"])
 
 
 @router.post("/api/portfolio")
-def api_port(body: CalcIn): return eng.portfolio_optimize(body.payload["projects"], body.payload["budget_usd"])
+def api_port(body: CalcIn) -> dict[str, Any]: return eng.portfolio_optimize(body.payload["projects"], body.payload["budget_usd"])
 
 
 @router.post("/api/gis")
-def api_gis(body: CalcIn):
+def api_gis(body: CalcIn) -> dict[str, Any]:
     p = body.payload
     return {"geojson": eng.gis_geojson(p.get("name", "Project"), p.get("lat", 0), p.get("lon", 0), p.get("resource", "solar")),
             "connectors": {"nasa_power": eng.nasa_power_url(p.get("lat", 0), p.get("lon", 0)), "pvgis": eng.pvgis_url(p.get("lat", 0), p.get("lon", 0))}}
 
 
 @router.post("/api/narrative")
-def api_narrative(body: CalcIn):
+def api_narrative(body: CalcIn) -> dict[str, Any]:
     p = body.payload; base = eng.build_cashflow(p["inputs"]); sens = eng.sensitivity(p["inputs"], p.get("params", {}))
     return {"narrative": eng.driver_narrative(base, sens), "indicators": base["indicators"]}

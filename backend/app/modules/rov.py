@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Any
 from .finance import npv
 
-def rov_tree(node: Any, discount_rate: Any=0.07, static_npv: Any=None) -> Any:
+def rov_tree(node: Any, discount_rate: Any=0.07, static_npv: Any=None) -> dict[str, Any]:
     """Decision/chance/terminal tree, backward induction. Terminal may carry
     'cashflows' (NPV'd at its depth) or 'payoff'."""
     def ev(nd: Any, depth: Any) -> Any:

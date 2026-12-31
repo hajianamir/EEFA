@@ -9,3 +9,4 @@ backend/reports/
 *.db-wal
 *.db-shm
 .coverage
+logs/.coverage-bar.json

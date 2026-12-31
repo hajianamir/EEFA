@@ -40,6 +40,8 @@ dev = [
   "mypy>=1.11",
   "jsonschema>=4.23",
   "types-PyYAML>=6.0",
+  "types-reportlab>=4.0",
+  "types-openpyxl>=3.1",
 ]
 # Documented extension points (see docs/STANDARDS.md justification):
 # pysam, pvlib, windpowerlib, PyPSA, pulp, statsmodels, prophet, pyxirr, web3

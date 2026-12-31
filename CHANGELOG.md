@@ -126,6 +126,27 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
   passed (pre-fix 4 failed/3 passed); lint 0 errors; gate 25/26 (D33 by design).
   Commits `712b771` (logic/tooling) + `03b2c11` (Prettier formatting).
 
+## Enforcement programme (post-1.7.0) — Phase D
+
+- **D31/D32/N6**: `.github/workflows/ci.yml` — ubuntu job mirroring the gate
+  (ruff/mypy/bandit/pip-audit/import-linter/check_wired/pytest+coverage/npm/
+  Playwright+axe/PostgreSQL-16 service smoke, evidence artifacts) and a
+  windows-latest start.bat smoke job uploading logs/bootstrap.log.
+- **F6 (full_strict)**: per-package coverage bar ≥85% lines / ≥75% branches
+  (`scripts/check_coverage.py`, in-gate); levelized 60.2%→88.3% branches,
+  savings 62.5%→100% via 28 new branch tests. Suite 194 passed.
+- **mypy**: --strict extended to all routers + main + engine (63 handler
+  annotations, engine __all__, types-reportlab/types-openpyxl declared).
+- **D32**: gate parses COMPLIANCE_REPORT.md test refs (phantom refs fail;
+  proving tests in test_phase_d_enforcement.py); F7 phase-E milestone
+  required; N7 changelog-hash gate check.
+- **N2/F1**: README truth pass (WCAG qualified, "Production-grade" removed);
+  CLAIMS_MATRIX renamed to docs/STANDARDS_CLAIMS_MATRIX.md with refs updated.
+- **D29/D30**: structured CITATIONS in assumptions.py (parity-tested vs YAML),
+  /api/assumptions serves citations, /help/assumptions registry page,
+  reports carry citation appendices (no raw JSON dumps).
+- Evidence: docs/milestones/phase-D.md. Gate 28/29 (D33 by design).
+
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 
 - Static a11y audit vs claims matrix: skip link, focus rings, describedby,

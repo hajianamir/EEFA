@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from contextlib import asynccontextmanager
-from typing import Any
+from typing import Any, AsyncIterator
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,7 +33,7 @@ if not settings.jwt_secret:
 
 
 @asynccontextmanager
-async def lifespan(_app: Any):
+async def lifespan(_app: Any) -> AsyncIterator[None]:
     init_db()
     if settings.outbox_worker:
         start_outbox_worker()

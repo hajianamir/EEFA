@@ -2,6 +2,8 @@
 """
 from __future__ import annotations
 
+from typing import Any
+
 import json
 import logging
 from datetime import datetime, timezone
@@ -20,7 +22,7 @@ ROOT = Path(__file__).resolve().parent.parent.parent
 REPORTS_DIR = ROOT / "reports"; REPORTS_DIR.mkdir(exist_ok=True)
 
 
-def _report_rows(project: dict):
+def _report_rows(project: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
     inp = project["inputs"]; cf = eng.build_cashflow(inp)
     # Phase-A (D14): sensitivity validates parameters; the report only varies
     # parameters resolvable from the stored inputs / technology defaults.
@@ -34,7 +36,7 @@ def _report_rows(project: dict):
     return cf, sens, env
 
 
-def _levelized_block(project: dict):
+def _levelized_block(project: dict[str, Any]) -> tuple[list[Any], list[str]]:
     """Levelized Costs section rows: (metric, unit, value, carbon intensity, warnings)."""
     inp = project.get("inputs") or {}
     items = inp.get("levelized_items") or []
@@ -55,7 +57,7 @@ def _levelized_block(project: dict):
     return rows, warnings
 
 
-def _carrier_savings_block(project: dict):
+def _carrier_savings_block(project: dict[str, Any]) -> tuple[list[Any], dict[str, Any], list[Any]]:
     """Multi-Carrier Savings section data: never conflates carriers (A11)."""
     inp = project.get("inputs") or {}
     items = inp.get("carrier_savings_items") or []
@@ -79,7 +81,28 @@ def _carrier_savings_block(project: dict):
     return [], {}, []
 
 
-def generate_report(project: dict, fmt: str) -> Path:
+def _citation_block(project: dict[str, Any]) -> tuple[list[str], list[tuple[str, Any]]]:
+    """D29: assumptions & citations appendix — structured citation lines plus
+    key inputs (never a raw JSON dump of the full inputs dict)."""
+    inp = project.get("inputs") or {}
+    tech_key = str(inp.get("technology", ""))
+    row = eng.TECHNOLOGIES.get(tech_key, {})
+    cit = eng.CITATIONS.get(tech_key, {})
+    lines = [f"Assumption registry version: {eng.ASSUMPTION_VERSION}",
+             f"Technology: {row.get('name', tech_key)} ({tech_key})"]
+    if cit:
+        lines.append(f"Citation: {cit.get('standard', '')} — {cit.get('edition', '')} "
+                     f"(retrieved {cit.get('retrieved', '')}; status {cit.get('verification_status', '')}). "
+                     f"Locator: {cit.get('locator', '')}")
+    elif row.get("source"):
+        lines.append(f"Source: {row['source']}")
+    key_inputs = [(k, inp[k]) for k in ("technology", "capacity_kw", "electricity_price_usd_mwh",
+                                        "discount_rate", "tax_rate", "debt_fraction", "debt_rate",
+                                        "debt_tenor_years") if inp.get(k) is not None]
+    return lines, key_inputs
+
+
+def generate_report(project: dict[str, Any], fmt: str) -> Path:
     name = project["name"].replace(" ", "_"); cf, sens, env = _report_rows(project)
     mc_rows, mc_totals, mc_warnings = _carrier_savings_block(project)
     lv_rows, lv_warnings = _levelized_block(project)
@@ -94,22 +117,26 @@ def generate_report(project: dict, fmt: str) -> Path:
                f"CO2e avoided {mc_totals.get('co2e_avoided_t_per_year','—')} t/yr.</p>" +
                ("<p>Warnings (assumptions appendix):</p><ul>" + "".join(f"<li>{w}</li>" for w in mc_warnings) + "</ul>" if mc_warnings else ""))
     ind = cf["indicators"]; narrative = eng.driver_narrative(cf, sens)
+    cit_lines, key_inputs = _citation_block(project)
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
     if fmt == "html":
         rows = "".join(f"<tr><td>{k}</td><td>{v}</td></tr>" for k, v in ind.items() if isinstance(v, (int, float)))
         body = f"<h1>{project['name']} — EEFA Investment Report</h1><p>Generated {datetime.now(timezone.utc).isoformat()} · Assumption version {eng.ASSUMPTION_VERSION}</p>" \
                f"<h2>Key indicators</h2><table>{rows}</table><h2>Driver analysis</h2><ul>{''.join('<li>'+n+'</li>' for n in narrative)}</ul>" \
-               f"<h2>Assumptions appendix</h2><pre>{json.dumps(project['inputs'], indent=2)}</pre>" \
+               f"<h2>Assumptions &amp; citations</h2><p>{'<br/>'.join(cit_lines)}</p><table>{''.join(f'<tr><td>{k}</td><td>{v}</td></tr>' for k, v in key_inputs)}</table>" \
                f"<h2>Multi-Carrier Savings</h2>{mc_html}<h2>Levelized Costs</h2>{lv_html}<h2>Environmental</h2><pre>{json.dumps(env, indent=2)}</pre><p>IFRS 9/7 nature-dependent PPA disclosures: see docs/STANDARDS.md §IFRS.</p>"
         path = REPORTS_DIR / f"{name}_{stamp}.html"; path.write_text(body, encoding="utf-8"); return path
     if fmt == "xlsx":
         from openpyxl import Workbook
-        wb = Workbook(); ws = wb.active; ws.title = "Indicators"
+        wb = Workbook(); ws = wb.active or wb.create_sheet(); ws.title = "Indicators"
         ws.append(["EEFA report", project["name"]]); ws.append(["Assumption version", eng.ASSUMPTION_VERSION])
         for k, v in ind.items(): ws.append([k, json.dumps(v) if isinstance(v, (list, dict)) else v])
         ws2 = wb.create_sheet("Cashflow")
         for r in cf["years"]: ws2.append([r["year"], r["revenue"], r["ebitda"], r["net_income"], r["dscr"]])
-        ws3 = wb.create_sheet("Assumptions&Env"); ws3.append(["input", json.dumps(project["inputs"])]); ws3.append(["environment", json.dumps(env)])
+        ws3 = wb.create_sheet("Assumptions&Env")
+        for line in cit_lines: ws3.append(["citation", line])
+        for k, v in key_inputs: ws3.append(["input", k, v])
+        for k, v in env.items(): ws3.append(["environment", k, json.dumps(v) if isinstance(v, (list, dict)) else v])
         ws4 = wb.create_sheet("CarrierSavings")
         ws4.append(["carrier", "unit", "baseline/yr", "project/yr", "net_saved/yr", "year1_usd", "co2e_avoided_t_yr"])
         for r in mc_rows: ws4.append(list(r))
@@ -130,7 +157,9 @@ def generate_report(project: dict, fmt: str) -> Path:
             if isinstance(v, (int, float)): doc.add_paragraph(f"{k}: {v}")
         doc.add_heading("Driver analysis", 1)
         for n in narrative: doc.add_paragraph(n, style="List Bullet")
-        doc.add_heading("Assumptions appendix (ISO/TS 14076)", 1); doc.add_paragraph(json.dumps(project["inputs"], indent=2))
+        doc.add_heading("Assumptions & citations (ISO/TS 14076)", 1)
+        for line in cit_lines: doc.add_paragraph(line)
+        for k, v in key_inputs: doc.add_paragraph(f"{k}: {v}")
         doc.add_heading("Environmental indicators", 1); doc.add_paragraph(json.dumps(env, indent=2))
         doc.add_heading("Multi-Carrier Savings", 1)
         if not mc_rows: doc.add_paragraph("No carrier savings recorded for this project.")
@@ -142,7 +171,7 @@ def generate_report(project: dict, fmt: str) -> Path:
         for r in lv_rows: doc.add_paragraph(f"{r[0]}: {r[2]} {r[1]} (carbon intensity {r[3]}).")
         for w in lv_warnings: doc.add_paragraph(f"Warning: {w}", style="List Bullet")
         doc.add_paragraph("IFRS 9/IFRS 7 nature-dependent electricity contract disclosures are structured per IASB December 2024 amendments (effective 1 Jan 2026).")
-        path = REPORTS_DIR / f"{name}_{stamp}.docx"; doc.save(path); return path
+        path = REPORTS_DIR / f"{name}_{stamp}.docx"; doc.save(str(path)); return path
     if fmt == "pdf":
         from reportlab.lib.pagesizes import A4
         from reportlab.lib.styles import getSampleStyleSheet
@@ -171,15 +200,17 @@ def generate_report(project: dict, fmt: str) -> Path:
                 story.append(Paragraph(f"{r[0]}: {r[2]} {r[1]} (carbon intensity {r[3]}).", styles["Normal"]))
             for w in lv_warnings:
                 story.append(Paragraph(f"Warning: {w}", styles["Normal"]))
-        story.append(Paragraph("Assumptions appendix", styles["Heading1"]))
-        story.append(Paragraph(json.dumps(project["inputs"], indent=1).replace("\n", "<br/>"), styles["Code"]))
+        from html import escape as _esc
+        story.append(Paragraph("Assumptions &amp; citations", styles["Heading1"]))
+        for line in cit_lines: story.append(Paragraph(_esc(line), styles["Normal"]))
+        for k, v in key_inputs: story.append(Paragraph(f"{_esc(k)}: {_esc(str(v))}", styles["Normal"]))
         SimpleDocTemplate(str(path), pagesize=A4).build(story); return path
     raise HTTPException(400, "format must be html, xlsx, docx or pdf")
 
 
 @router.post("/api/projects/{pid}/report")
 @router.post("/api/v1/projects/{pid}/report")
-def report(pid: str, fmt: str = "html"):
+def report(pid: str, fmt: str = "html") -> FileResponse:
     require_role(["analyst", "reviewer", "manager"])
     proj = repositories.get_project(pid)
     if proj is None: raise HTTPException(404, "Project not found")
