@@ -45,3 +45,6 @@ Patterns applied per React docs guidance:
 - `tsc --noEmit` (strict) → **0 errors**; vitest → **7 passed**;
   `next build` → green; compliance gate 29/29 (see CI).
 - Backend untouched; suite remains 243 passed. Playwright/axe in CI.
+- CI run **53039729976** (`a5a3e11`): both jobs GREEN — ubuntu verify
+  (gate + PostgreSQL + Playwright/axe over the restructured pages) and
+  Windows `start.bat` smoke.
