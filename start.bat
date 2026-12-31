@@ -68,17 +68,21 @@ if errorlevel 1 (
 
 rem ---------- 5. Frontend dependencies + build ----------
 echo [%date% %time%] Installing frontend dependencies >> "%LOG%"
-call npm --prefix frontend install >> "%LOG%" 2>&1
-if errorlevel 1 (echo [EEFA] ERROR: frontend install failed - see logs\bootstrap.log & pause & exit /b 1)
+pushd frontend
+call npm install >> "..\%LOG%" 2>&1
+if errorlevel 1 (echo [EEFA] ERROR: frontend install failed - see logs\bootstrap.log & popd & pause & exit /b 1)
+popd
 echo [%date% %time%] Building frontend >> "%LOG%"
-call npm --prefix frontend run build >> "%LOG%" 2>&1
-if errorlevel 1 (echo [EEFA] ERROR: frontend build failed - see logs\bootstrap.log & pause & exit /b 1)
+pushd frontend
+call npm run build >> "..\%LOG%" 2>&1
+if errorlevel 1 (echo [EEFA] ERROR: frontend build failed - see logs\bootstrap.log & popd & pause & exit /b 1)
+popd
 
 rem ---------- 6. Launch backend + frontend ----------
 echo [EEFA] Starting EEFA backend on http://localhost:8000 ...
 start "EEFA Backend" /min cmd /c "cd /d %~dp0backend && ..\.venv\Scripts\python -m uvicorn app.main:app --host 0.0.0.0 --port 8000 >> ..\logs\backend.log 2>&1"
 echo [EEFA] Starting EEFA frontend on http://localhost:3000 ...
-start "EEFA Frontend" /min cmd /c "cd /d %~dp0 && npm --prefix frontend run start >> logs\frontend.log 2>&1"
+start "EEFA Frontend" /min cmd /c "cd /d %~dp0frontend && npm run start >> ..\logs\frontend.log 2>&1"
 timeout /t 6 /nobreak >nul
 echo [%date% %time%] Servers started >> "%LOG%"
 

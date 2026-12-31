@@ -212,6 +212,18 @@ jobs:
             }
           } else { Write-Output "::error title=bootstrap-log::logs/bootstrap.log missing" }
           Get-ChildItem frontend -Name | ForEach-Object { Write-Output "::error title=frontend-dir::$_" }
+          if (Test-Path logs\backend.log) {
+            Get-Content logs\backend.log -Tail 40 | ForEach-Object {
+              $msg = $_.Replace('%','%25').Replace(',','%2C').Replace(':','%3A')
+              Write-Output "::error title=backend-log::$msg"
+            }
+          }
+          if (Test-Path logs\frontend.log) {
+            Get-Content logs\frontend.log -Tail 40 | ForEach-Object {
+              $msg = $_.Replace('%','%25').Replace(',','%2C').Replace(':','%3A')
+              Write-Output "::error title=frontend-log::$msg"
+            }
+          }
 
       - name: Probe bootstrap log (diagnostics)
         shell: cmd
