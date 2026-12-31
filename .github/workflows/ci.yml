@@ -109,16 +109,6 @@ jobs:
           print("PostgreSQL smoke OK:", health.json()["database"])
           PYEOF
 
-      - name: Compliance gate (structural checks; D33 tolerated until Phase E)
-        run: |
-          .venv/bin/python scripts/check_compliance.py --skip-gates --skip-frontend-build > logs/gate.log 2>&1 || true
-          tail -5 logs/gate.log
-          grep -q "checks passed" logs/gate.log || { echo "gate did not complete"; exit 1; }
-          if grep -E "^  - " logs/gate.log | grep -v "D33 BLOCKERS" | grep -q .; then
-            echo "Non-D33 gate failures:"; grep -E "^  - " logs/gate.log | grep -v "D33 BLOCKERS"; exit 1;
-          fi
-          echo "Gate OK modulo D33 (open Phase E blockers by design)"
-
       - name: Set up Node 20
         uses: actions/setup-node@v4
         with:
@@ -141,6 +131,16 @@ jobs:
       - name: Frontend production build
         working-directory: frontend
         run: npm run build
+
+      - name: Compliance gate (structural checks; D33 tolerated until Phase E)
+        run: |
+          .venv/bin/python scripts/check_compliance.py --skip-gates --skip-frontend-build > logs/gate.log 2>&1 || true
+          tail -5 logs/gate.log
+          grep -q "checks passed" logs/gate.log || { echo "gate did not complete"; exit 1; }
+          if grep -E "^  - " logs/gate.log | grep -v "D33 BLOCKERS" | grep -q .; then
+            echo "Non-D33 gate failures:"; grep -E "^  - " logs/gate.log | grep -v "D33 BLOCKERS"; exit 1;
+          fi
+          echo "Gate OK modulo D33 (open Phase E blockers by design)"
 
       - name: Install Playwright chromium
         working-directory: frontend
@@ -193,13 +193,25 @@ jobs:
         continue-on-error: true
         run: start.bat
 
-      - name: Probe stage markers (where did start.bat get to?)
+      - name: Probe bootstrap log (diagnostics)
         shell: cmd
+        continue-on-error: true
         run: |
           if exist logs\bootstrap.log type logs\bootstrap.log
+          dir .venv\Scripts\python.exe
+          dir frontend\.next\BUILD_ID
+
+      - name: Probe venv created
+        shell: cmd
+        run: |
           if not exist .venv\Scripts\python.exe exit /b 1
+          echo STAGE-OK: venv
+
+      - name: Probe frontend built
+        shell: cmd
+        run: |
           if not exist frontend\.next\BUILD_ID exit /b 1
-          echo STAGE: venv + frontend build present
+          echo STAGE-OK: frontend build
 
       - name: Smoke health endpoints
         shell: pwsh
