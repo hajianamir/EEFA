@@ -170,10 +170,14 @@ jobs:
         run: |
           if [ -d frontend/test-results ]; then find frontend/test-results -name "*.png" -o -name "error-context.md" | head -20 | while IFS= read -r f; do echo "::error title=e2e-artifact::$f"; done; fi
           if [ -f frontend/test-results/.last-run.json ]; then grep -o '"status": *"[^"]*"' frontend/test-results/.last-run.json | head -3 | while IFS= read -r l; do echo "::error title=e2e-last-run::$l"; done; fi
+          n=0
           for f in frontend/test-results/*/error-context.md; do
             [ -f "$f" ] || continue
             d=$(basename "$(dirname "$f")")
-            grep -nE "Error:|expect\(|locator|strict mode|Timeout|violations|Received|Call log|waiting for" "$f" | head -25 | while IFS= read -r l; do
+            { echo "::error title=e2e-err::$d :: FAILING TEST ABOVE"
+              grep -nE "Error:|expect\(|locator|strict mode|Timeout|violations|Received|Call log|waiting for|resolved to" "$f" | head -12
+            } | while IFS= read -r l; do
+              n=$((n+1)); [ "$n" -gt 88 ] && break
               m=$(printf '%s' "$l" | sed 's/%/%25/g; s/,/%2C/g; s/:/%3A/g')
               echo "::error title=e2e-err::$d :: $m"
             done

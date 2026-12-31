@@ -74,8 +74,8 @@ test.describe("Addendum A — multi-carrier savings tab", () => {
     await page.goto("/savings");
     await expect(page.getByRole("heading", { name: /Multi-Carrier/i })).toBeVisible();
     // Generic water must not exist; source-specific water cards do.
-    await expect(page.getByText("Water — Seawater (desalination)")).toBeVisible();
-    await expect(page.getByText("Water — Well (groundwater)")).toBeVisible();
+    await expect(page.getByText("Water — Seawater (desalination)").first()).toBeVisible();
+    await expect(page.getByText("Water — Well (groundwater)").first()).toBeVisible();
     // Toggle compressed air on -> schema-driven fields appear (specific power).
     await page.getByLabel(/Include Compressed Air/).check();
     await expect(page.getByLabel(/Baseline specific power/)).toBeVisible();
