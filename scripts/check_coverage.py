@@ -4,6 +4,8 @@
 Asserts that each calculation package under `backend/app/modules/` meets
 >=85% lines and >=75% branches:
     finance, valuation, risk, carbon, carriers, levelized, savings
+plus the platform layers (Phase D extension, user-approved):
+    core (app/core/), routers (app/routers/), main (app/main.py)
 
 Usage:
     python scripts/check_coverage.py [--json PATH]
@@ -23,6 +25,8 @@ import tempfile
 from pathlib import Path
 
 PACKAGES = ("finance", "valuation", "risk", "carbon", "carriers", "levelized", "savings")
+# Platform-layer buckets: bucket -> path predicate key in coverage JSON paths.
+GROUPS = ("core", "routers", "main")
 MIN_LINES = 85.0
 MIN_BRANCHES = 75.0
 REPO = Path(__file__).resolve().parent.parent
@@ -36,16 +40,30 @@ TESTPATHS = [
 PY = sys.executable
 
 
+def _bucket(norm: str) -> str | None:
+    """Map a coverage-JSON path to its bar bucket (None = not measured)."""
+    if "/modules/" in norm:
+        parts = norm.split("/modules/", 1)[1].split("/")
+        pkg = parts[0]
+        return pkg if pkg in PACKAGES and "tests" not in parts else None
+    if "/tests/" in norm:
+        return None
+    if "/app/core/" in norm:
+        return "core"
+    if "/app/routers/" in norm:
+        return "routers"
+    if norm.endswith("/app/main.py"):
+        return "main"
+    return None
+
+
 def evaluate(data: dict) -> list[str]:
     """Return failure strings for packages below the bar ([] = pass)."""
     agg: dict[str, list[int]] = {}
     for path, f in data.get("files", {}).items():
         norm = path.replace("\\", "/")
-        if "/modules/" not in norm:
-            continue
-        parts = norm.split("/modules/", 1)[1].split("/")
-        pkg = parts[0]
-        if pkg not in PACKAGES or "tests" in parts:
+        pkg = _bucket(norm)
+        if pkg is None:
             continue
         s = f["summary"]
         a = agg.setdefault(pkg, [0, 0, 0, 0])
@@ -54,7 +72,7 @@ def evaluate(data: dict) -> list[str]:
         a[2] += int(s.get("covered_branches", 0))
         a[3] += int(s.get("num_branches", 0))
     failures: list[str] = []
-    for pkg in PACKAGES:
+    for pkg in PACKAGES + GROUPS:
         cl, tl, cb, tb = agg.get(pkg, [0, 0, 0, 0])
         lp = 100.0 * cl / tl if tl else 100.0
         bp = 100.0 * cb / tb if tb else 100.0
@@ -94,7 +112,7 @@ def main(argv: list[str] | None = None) -> int:
         for f in failures:
             print(f"  - {f}")
         return 1
-    print("PASS: all calculation packages meet >=85% lines / >=75% branches")
+    print("PASS: all calculation packages + core/routers/main meet >=85% lines / >=75% branches")
     return 0
 
 

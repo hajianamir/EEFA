@@ -153,6 +153,10 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
   (focusable scroll regions everywhere, Plotly staticPlot, real
   CardTitle headings); Windows smoke relaunches servers in-step
   (child processes die with the bootstrap step's tree on runners).
+- **Coverage bar extension** (user-approved): ≥85/75 now also over
+  `app/core`, `app/routers`, `app/main.py` (check_coverage.py buckets);
+  34 new tests in test_phase_d_coverage_ext.py lift core to 99.2/91.4,
+  routers to 99.0/96.1, main to 96.9/83.3. Suite 228 passed.
 - Evidence: docs/milestones/phase-D.md. Gate 28/29 (D33 by design). Commit 5c04c55.
 
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)

@@ -1,7 +1,7 @@
 # Phase D milestone — enforcement programme (auditor Phase D: D29-rest, D30-direction, D31, D32, N2, N6, N7, F1, F6, F7)
 
 Date: 2026-12-30 · Base: `arena/f3e245a4-eefa` @ `039339a` (post-Phase-C) ·
-Suite: **194 passed** (160 prior + 31 Phase-D enforcement + 3 D29 API/report) ·
+Suite: **228 passed** (194 at first Phase D close + 34 coverage-extension tests) ·
 Compliance gate: **28/29** (D33 fails by design — open blockers for Phase E
 remain in `docs/BLOCKERS.md`).
 
@@ -78,7 +78,7 @@ docx `save(str(path))`. Gate scope extended to all of `app/routers`,
 ## Evidence
 - Pre-fix: coverage checker exit 1 (levelized/savings branches);
   D32 parser absent (ImportError in proving tests); mypy 133 errors.
-- Post-fix: **194 passed**; coverage bar PASS all 7 packages; mypy
+- Post-fix: **228 passed** (194 at first close + 34 extension); coverage bar PASS all 7 packages + core/routers/main; mypy
   --strict clean (48 files); gate **28/29** (only D33 by design);
   frontend lint/typecheck/unit/format/build clean (in gate).
 - CI execution: **GitHub Actions run 53024794056 — BOTH JOBS GREEN**
@@ -106,6 +106,24 @@ docx `save(str(path))`. Gate scope extended to all of `app/routers`,
   8. Windows: servers started by start.bat in an earlier step die with
      that step's process tree on Windows runners (zero python/node
      processes at probe time) -> smoke step launches in-step.
+
+## Phase D extension — coverage bar over core + routers + main (user-approved)
+
+`scripts/check_coverage.py` buckets extended (`core`, `routers`, `main`)
+at the same ≥85% lines / ≥75% branches bar, in-gate and in CI.
+Failing-before (pre-extension suite): core 89.3/65.5, routers 69.5/36.7,
+main 81.2/50.0 — checker exit 1. Fixed by 34 tests in
+`backend/tests/test_phase_d_coverage_ext.py` (carriers/levelized/savings
+routers incl. error branches, secondary calc endpoints, all report
+formats + block fallbacks, projects/system branches, auth middleware
+rejections, error-envelope handlers, config URL/secret branches, db
+rollback/reset/postgres-engine/seed-password branches, app lifespan
+with and without the outbox worker).
+Passing-after: **core 99.2/91.4, routers 99.0/96.1, main 96.9/83.3**;
+suite **228 passed**; gate 28/29 (D33 only).
+Measured but outside the agreed bar scope (recorded, not waived):
+repositories.py 82.7/53.8, outbox.py 79.1/65.4, cli.py 0/0 at extension
+time — candidates for a future bar extension.
 
 ## Deferred (recorded, not waived)
 - F9 (frontend explicit-any typing), F10 (set-state-in-effect refactor):
