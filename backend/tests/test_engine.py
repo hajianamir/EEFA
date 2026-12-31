@@ -1,5 +1,6 @@
+from pathlib import Path
 import sys
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import pytest
 from app import engine as e
 

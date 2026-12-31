@@ -145,6 +145,14 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - **D29/D30**: structured CITATIONS in assumptions.py (parity-tested vs YAML),
   /api/assumptions serves citations, /help/assumptions registry page,
   reports carry citation appendices (no raw JSON dumps).
+- **CI shakedown** (runs 52903448205→53024794056, both jobs green):
+  setuptools discovery for the editable install; uvloop
+  `sys_platform != "win32"` marker restored in the lockfile; CI Node
+  20→22 (jsdom@31 engines floor declared); start.bat `npm --prefix`
+  Windows ENOENT fixed via pushd; e2e strict-mode locators; axe fixes
+  (focusable scroll regions everywhere, Plotly staticPlot, real
+  CardTitle headings); Windows smoke relaunches servers in-step
+  (child processes die with the bootstrap step's tree on runners).
 - Evidence: docs/milestones/phase-D.md. Gate 28/29 (D33 by design). Commit 5c04c55.
 
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)

@@ -9,8 +9,9 @@ Reference anchors (all verified 2026-12-30, see docs/STANDARDS.md Addendum B):
 - Kocher et al., EES 2026 Table 1: NG LCOEx 1.37 cents/kWh_ex (19.73 c/kg, 14.36 kWh_ex/kg)
 - Szargut et al. 1988 chemical exergy Model II
 """
+from pathlib import Path
 import sys
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import pytest
 from app.modules.levelized import METRICS, get_metric, list_metrics
 from app.modules.levelized.formulas.lcoh_h2 import stack_replacement_annual

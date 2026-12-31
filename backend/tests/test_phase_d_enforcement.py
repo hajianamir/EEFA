@@ -8,13 +8,14 @@ Failing-before evidence:
 - D32: check_compliance.compliance_report_refs did not exist; the gate could
   not detect phantom test references in COMPLIANCE_REPORT.md.
 """
+from pathlib import Path
 import os
 import sys
 import tempfile
 
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 os.environ.setdefault("EEFA_DB", tempfile.NamedTemporaryFile(suffix=".db", delete=False).name)
-sys.path.insert(0, "scripts")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 
 import pytest  # noqa: E402
 
@@ -276,7 +277,7 @@ def test_d32_gate_accepts_real_references():
 
     from check_compliance import compliance_report_refs
 
-    report = Path("docs/COMPLIANCE_REPORT.md").read_text(encoding="utf-8")
+    report = (Path(__file__).resolve().parents[2] / "docs" / "COMPLIANCE_REPORT.md").read_text(encoding="utf-8")
     missing = compliance_report_refs(report)
     assert missing == [], f"phantom refs in COMPLIANCE_REPORT.md: {missing}"
 
@@ -288,7 +289,7 @@ def test_d29_citations_parity_with_yaml():
 
     from app.modules.assumptions import CITATIONS
 
-    doc = yaml.safe_load(open("docs/assumptions/assumptions.yaml", encoding="utf-8"))
+    doc = yaml.safe_load(open(Path(__file__).resolve().parents[2] / "docs/assumptions/assumptions.yaml", encoding="utf-8"))
     yaml_cits = {e["key"]: {k: str(v) for k, v in e["citation"].items()} for e in doc["technologies"]}
     assert CITATIONS == yaml_cits
 

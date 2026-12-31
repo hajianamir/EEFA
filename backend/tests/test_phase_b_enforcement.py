@@ -6,11 +6,12 @@ Failing-before evidence (pre-fix behaviour):
 - F5/D20: /api/lcoe defaults technology=solar_pv and ignores typo keys (200).
 - check_wired: module absent pre-fix.
 """
+from pathlib import Path
 import os
 import sys
 import tempfile
 
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 os.environ.setdefault("EEFA_OUTBOX_WORKER", "0")
 os.environ.setdefault("EEFA_JWT_SECRET", "eefa-test-secret-never-in-production-0123456789")
 os.environ.setdefault("EEFA_DB", tempfile.NamedTemporaryFile(suffix=".db", delete=False).name)

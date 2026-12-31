@@ -39,3 +39,4 @@ Gate: D33 check FAILS by design (open B-E blockers). See docs/milestones/phase-A
 2026-12-30 Phase B enforcement: 160 passed (153 prior + 7 new), gate 22/23 (only D33 open Phase C-E by design)
 2026-12-30 Phase C enforcement: vitest 7 passed (pre-fix 4F/3P), eslint 0 errors (143 F9 any-warnings), gate 24/25 (only D33 open Phase D-E by design)
 2026-12-30 Phase D enforcement: 194 passed, coverage bar PASS (levelized 88.3% br, savings 100%), mypy strict routers clean, gate 28/29 (only D33 open Phase E by design); ci.yml authored, first Actions run pending observation
+2026-12-30 Phase D close-out: CI run 53024794056 both jobs GREEN (ubuntu gates+Playwright/axe+PostgreSQL smoke; windows start.bat smoke). Local gate 28/29 (D33 only, by design). 194 passed. Test files anchored to __file__ (cwd-independent).

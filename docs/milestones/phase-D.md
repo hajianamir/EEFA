@@ -81,11 +81,32 @@ docx `save(str(path))`. Gate scope extended to all of `app/routers`,
 - Post-fix: **194 passed**; coverage bar PASS all 7 packages; mypy
   --strict clean (48 files); gate **28/29** (only D33 by design);
   frontend lint/typecheck/unit/format/build clean (in gate).
-- CI execution: workflow authored and locally dry-verified; first
-  GitHub Actions run outcome recorded below (amended after run).
+- CI execution: **GitHub Actions run 53024794056 — BOTH JOBS GREEN**
+  (ubuntu: all backend/frontend gates + Playwright/axe + PostgreSQL-16
+  smoke; windows-latest: start.bat bootstrap + health/login smoke).
+  First-green required a shakedown series, each defect found by the
+  workflow itself and fixed with evidence:
+  1. setuptools package discovery missing -> editable install failed
+     (`[tool.setuptools.packages.find]` added; reproduced locally).
+  2. `uvloop` in the lockfile lost its `sys_platform != "win32"` marker
+     (pip-freeze drops it) -> Windows pip install failed; marker restored.
+  3. jsdom@31 requires Node ^22.22.2 || ^24.15.0 || >=26; CI Node 20
+     killed the vitest pool (reproduced with Node 20.20.2 locally) ->
+     CI on Node 22 + `engines` floor declared in package.json.
+  4. `start.bat`: `npm --prefix frontend` resolved to the repo root on
+     Windows (ENOENT package.json) -> pushd frontend + plain npm.
+  5. Playwright strict-mode violations in the e2e spec (getByText/radios
+     matching multiple elements) -> `.first()` locators.
+  6. Real axe violations on /finance: scrollable-region-focusable
+     (.tablewrap/.formula now tabIndex=0 with focus ring; all 13 raw
+     tablewrap divs swept) + nested-interactive (Plotly `staticPlot`
+     removes the modebar nested in role=img).
+  7. CardTitle rendered a `<div>` -> login "EEFA sign-in" was not a
+     heading; CardTitle is now a real heading (h1 on login).
+  8. Windows: servers started by start.bat in an earlier step die with
+     that step's process tree on Windows runners (zero python/node
+     processes at probe time) -> smoke step launches in-step.
 
 ## Deferred (recorded, not waived)
-- Playwright/axe + Windows start.bat + PostgreSQL execution evidence:
-  first Actions run on this branch (workflow triggers on push).
 - F9 (frontend explicit-any typing), F10 (set-state-in-effect refactor):
   remain tracked in docs/DEFECTS.md (not Phase D plan items).

@@ -1,5 +1,6 @@
+from pathlib import Path
 import sys, os, tempfile
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 os.environ["EEFA_DB"] = tempfile.mktemp(suffix=".db")
 from fastapi.testclient import TestClient
 from app.main import app

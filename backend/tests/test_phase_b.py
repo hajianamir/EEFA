@@ -7,12 +7,13 @@ secret redaction in audit/outbox payloads, Alembic migration smoke, and the
 CLI version truth.
 """
 import json
+from pathlib import Path
 import os
 import subprocess
 import sys
 import tempfile
 
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 os.environ.setdefault("EEFA_DB", tempfile.mktemp(suffix="_phaseb.db"))
 
 import pytest

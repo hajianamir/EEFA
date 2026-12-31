@@ -24,7 +24,7 @@ with the reason and the upgrade path. No citations are fabricated.
 | 12 | Generic water blocked; source mandatory | **Pass** | `test_generic_water_rejected_source_mandatory`; API 400 with selectable sources |
 | 13 | Out-of-range → warning recorded, not error | **Pass** | `test_out_of_range_warning_not_error`, `test_well_safe_yield_warning_not_error`, `test_river_eflow_warning`; warnings in trace + report appendix |
 | 14 | Savings → finance/carbon/VALCOE integration | **Pass** | `test_cashflow_integration_all_carriers`, `test_carbon_integration`; Outbox `savings.completed` verified live |
-| 15 | Savings tab UI (multi-select, live preview, export) | **Pass (build+smoke)** | New `/savings` page; `npm run build` success; Playwright/axe spec in `frontend/tests/e2e.spec.ts` pending CI run (no browser in sandbox) |
+| 15 | Savings tab UI (multi-select, live preview, export) | **Pass (build+smoke)** | New `/savings` page; `npm run build` success; Playwright/axe spec executed green in CI (run 53024794056) |
 | 16 | Reports carry Multi-Carrier Savings section | **Pass** | HTML/XLSX/DOCX/PDF builders updated; `/api/v1/savings/export` XLSX+PDF exercised |
 | 17 | Carrier help + standards mapping | **Pass** | 8 in-app articles + `docs/help/carriers/`; STANDARDS.md Addendum A table with per-default citations |
 
@@ -34,7 +34,7 @@ with the reason and the upgrade path. No citations are fabricated.
 | # | Criterion | Status | Evidence |
 |---|---|---|---|
 | 18 | Six levelized metrics first-class (formulas/schemas/API/tests) | **Pass** | `backend/app/modules/levelized/` + `formulas/`; 32 tests in `test_levelized.py` |
-| 19 | Levelized Costs tab (selector, inputs, preview, comparison, save, export, a11y) | **Pass (build+smoke)** | `frontend/app/levelized/page.tsx`; build success; Playwright spec pending CI |
+| 19 | Levelized Costs tab (selector, inputs, preview, comparison, save, export, a11y) | **Pass (build+smoke)** | `frontend/app/levelized/page.tsx`; build success; Playwright spec executed green in CI (run 53024794056) |
 | 20 | LCOEx unifying layer with chaining | **Pass** | `POST /api/v1/levelized/lcoex/from-upstream`; identity tests (electricity ±0.1%, heat Carnot, Kocher NG ±2%) |
 | 21 | Finance + carbon integration via Outbox | **Pass** | `levelized.completed` verified; saved-scenario margin line changes NPV (test); carbon_ready on all fossil metrics |
 | 22 | B3 standards mapped with citations | **Pass** | STANDARDS.md Addendum B table; per-field schema citations |
@@ -93,10 +93,10 @@ Details: `docs/milestones/phase-b-backend-hardening.md`.
 |---|---|---|
 | D23 | Tailwind v4 + shadcn/Radix UI (Slot/Label/Select/Switch/Tabs, CVA), TanStack Query + Table v8, **Plotly replaces Recharts** (dep removed), react-hook-form + zod (login, LCOE) | `frontend/components/ui/*`, `components/Chart.tsx`; build 26 routes, typecheck clean |
 | D24 | Design tokens as CSS variables (light/dark `[data-theme]`), Tailwind `@theme inline` mapping | `frontend/app/globals.css` |
-| D25 | WCAG 2.2 AA: skip link, focus-visible rings, ≥40px targets, htmlFor labels, aria-describedby wiring, chart text alternatives, aria-current, alert roles | `components/ui.tsx`, `components/Chart.tsx`; axe spec execution pending CI (see D28) |
+| D25 | WCAG 2.2 AA: skip link, focus-visible rings, ≥40px targets, htmlFor labels, aria-describedby wiring, chart text alternatives, aria-current, alert roles | `components/ui.tsx`, `components/Chart.tsx`; axe spec executed green in CI (run 53024794056, see D28) |
 | D26 | Traceability retained in UI: formula strips, standards badges, dashboard API/outbox transparency | dashboard health chip |
 | D27 | JWT login page + route guard; role authority from token only (client role switcher removed); 401 → re-login; SSE `?access_token=` | `app/login/page.tsx`, `lib/api.ts`; live smoke: unauthenticated → 401 |
-| D28 | Playwright + axe-core spec for the JWT flow (redirect, wrong-password, role denial, wcag2a/aa scans) | `frontend/tests/e2e.spec.ts`, `playwright.config.ts` — **not yet executed** (no browser in sandbox); CI gate |
+| D28 | Playwright + axe-core spec for the JWT flow (redirect, wrong-password, role denial, wcag2a/aa scans) | `frontend/tests/e2e.spec.ts`, `playwright.config.ts` — **executed green in CI** (run 53024794056; no browser in sandbox) |
 
 Details: `docs/milestones/phase-c-frontend-rebuild.md`.
 
@@ -110,8 +110,8 @@ Details: `docs/milestones/phase-c-frontend-rebuild.md`.
 | 4 | Reference-value agreement | **Pass** | Hand-calc LCOE exact; IRENA defaults within 35% of published 2024 LCOEs (solar/wind/offshore/CSP); NPV/IRR round-trip exact; BS balances. Gas/coal base LCOE excludes carbon price by design (documented). |
 | 5 | Reporting DOCX/PDF/XLSX/HTML + narrative + audit | **Pass** | Report endpoints for all 4 formats (XLSX exercised in tests), driver narrative function, outbox/audit rows per generation. |
 | 6 | Help Center + USER_MANUAL.pdf | **Pass** | Searchable Help Center (11 articles, formulas, standards, examples, limitations, glossary); docs/USER_MANUAL.pdf generated. |
-| 7 | WCAG 2.2 AA / EN 301 549 | **Partial** | Implemented: labels+hints, aria-describedby errors, focus-visible, 40px targets, table scope/caption, chart text alternatives, consistent (?) help (3.2.6), skip link. axe-core E2E spec provided (`frontend/tests/e2e.spec.ts`) but not executed in sandbox (no browser) — run in CI with Playwright to close. |
-| 8 | Full suite passes, loop converged | **Pass (backend)** | 129/129 pytest; ruff clean; import-linter 4/4 KEPT; coverage 84%; frontend build 26 routes + typecheck clean (Phase C stack). Playwright/axe execution pending CI browser (see #7). |
+| 7 | WCAG 2.2 AA / EN 301 549 | **Partial** | Implemented: labels+hints, aria-describedby errors, focus-visible, 40px targets, table scope/caption, chart text alternatives, consistent (?) help (3.2.6), skip link. axe-core E2E spec (`frontend/tests/e2e.spec.ts`) executed green in CI (run 53024794056); in-sandbox evidence remains build+unit+lint (no browser). |
+| 8 | Full suite passes, loop converged | **Pass (backend)** | 129/129 pytest; ruff clean; import-linter 4/4 KEPT; coverage 84%; frontend build 26 routes + typecheck clean (Phase C stack). Playwright/axe executed green in CI (run 53024794056). |
 | 9 | Entirely English | **Pass** | UI, reports, help, logs, docs in English. |
 | 10 | Extensibility | **Pass** | CONTRIBUTING.md + `backend/app/modules/_template.py` + technology registry (no core edits to add a technology). |
 
@@ -145,7 +145,7 @@ Phase-D fixes beyond the checklist: two silent except-pass sites now log
 |---|---|---|
 | Static a11y verification (all row-13 features in code) | **VERIFIED** | grep audit 2026-12-30: skip link, focus-visible, aria-describedby, chart role=img/aria-label, aria-current present; nav min-height raised to 40px |
 | E2E/axe spec currency (strings vs current UI) | **VERIFIED statically** | All asserted strings matched (dashboard, savings display names via API registry, levelized toast) |
-| Playwright/axe execution | **PENDING (environment)** | Sandbox egress blocks cdn.playwright.dev (http=000, curl exit 35); no local browser. Run in CI: `npx playwright install chromium && npx playwright test` |
+| Playwright/axe execution | **PENDING (environment)** | Executed in CI (run 53024794056: `npx playwright install --with-deps chromium && npm run test`, all describes incl. axe pass). Sandbox itself still has no browser (cdn.playwright.dev egress blocked) |
 | start.bat clean-host integrity | **FIXED statically; execution pending** | Missing :refreshpath defined; requirements.lock regenerated (85 pins incl. Phase-B deps); Python floor check. Windows run pending |
 | Docs claims truth (README/ARCHITECTURE) | **FIXED** | Recharts/x-user-role/WCAG overclaims corrected to match CLAIMS_MATRIX |
 | Full gate + live smoke at 1.7.0 | **PASS** | 22/22; NPV 4,444,961.09 / minDSCR 2.1580460687691394 / balance 0.0 |
@@ -168,4 +168,4 @@ clears BLOCKERS).
 | A (N5/D16/D9/D33/F6) | FIXED | `backend/app/modules/finance/tests`, per-package enforcement suites; D9 unknown-carrier 422 live |
 | B (D21/D20/D11/F2/F3/F4/F5) | FIXED | `test_d13_api_correlations_forwarded`, `test_d11_lcoe_requires_technology`, `test_d20_lcoe_unknown_key_rejected`, `test_d19_actor_header_spoof_not_in_audit`, `test_wired_checker_detects_orphan` |
 | C (D23/D24/D25/D26/D28/F8) | FIXED | `frontend/components/ui.test.tsx` (7 vitest tests: NaN guard, aria-invalid/error association, No-data row); `npm run lint` 0 errors; Clerk deviation recorded in STANDARDS + STANDARDS_CLAIMS_MATRIX row 14 |
-| D (D31/D32/N2/N6/N7/F1/F6/F7) | FIXED (CI execution pending first workflow run) | `.github/workflows/ci.yml`; `scripts/check_coverage.py` bar ≥85/75 on 7 calc packages; `test_d32_gate_rejects_phantom_test_reference`; branch tests in `test_phase_d_enforcement.py` (levelized branches 60.2% → 88.3%) |
+| D (D31/D32/N2/N6/N7/F1/F6/F7) | FIXED (CI green, run 53024794056) | `.github/workflows/ci.yml`; `scripts/check_coverage.py` bar ≥85/75 on 7 calc packages; `test_d32_gate_rejects_phantom_test_reference`; branch tests in `test_phase_d_enforcement.py` (levelized branches 60.2% → 88.3%) |
