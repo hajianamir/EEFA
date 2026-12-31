@@ -173,9 +173,9 @@ jobs:
           for f in frontend/test-results/*/error-context.md; do
             [ -f "$f" ] || continue
             d=$(basename "$(dirname "$f")")
-            sed -n '1,40p' "$f" | while IFS= read -r l; do
+            grep -nE "Error:|expect\(|locator|strict mode|Timeout|violations|Received|Call log|waiting for" "$f" | head -25 | while IFS= read -r l; do
               m=$(printf '%s' "$l" | sed 's/%/%25/g; s/,/%2C/g; s/:/%3A/g')
-              echo "::error title=e2e-context::$d :: $m"
+              echo "::error title=e2e-err::$d :: $m"
             done
           done
 
