@@ -287,14 +287,21 @@ jobs:
         shell: pwsh
         run: |
           function Ann([string]$s) { $m = $s.Replace('%','%25').Replace(',','%2C').Replace(':','%3A'); Write-Output "::error title=smoke::$m" }
-          Ann "processes at smoke start:"
-          Get-Process -Name python,node -ErrorAction SilentlyContinue | ForEach-Object { Ann "$($_.ProcessName) pid=$($_.Id)" }
-          Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue | Where-Object { $_.LocalPort -in 3000,8000 } | ForEach-Object { Ann "listening $($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)" }
+          # Servers launched by start.bat in an earlier step die with that step's
+          # process tree on Windows runners (run 52917040861: zero python/node
+          # processes, ports closed, clean startup logs). Launch in-step instead.
+          Ann "launching backend (uvicorn) + frontend (next start) in-step"
+          $bp = Start-Process -FilePath ".venv\Scripts\python.exe" -ArgumentList "-m","uvicorn","app.main:app","--host","0.0.0.0","--port","8000" -WorkingDirectory "backend" -RedirectStandardOutput "logs\backend-smoke.out.log" -RedirectStandardError "logs\backend-smoke.err.log" -PassThru
+          Ann "backend pid=$($bp.Id)"
+          $fp = Start-Process -FilePath "node" -ArgumentList "node_modules\next\dist\bin\next","start","-H","0.0.0.0","-p","3000" -WorkingDirectory "frontend" -RedirectStandardOutput "logs\frontend-smoke.out.log" -RedirectStandardError "logs\frontend-smoke.err.log" -PassThru
+          Ann "frontend pid=$($fp.Id)"
           $deadline = (Get-Date).AddMinutes(2)
           $ok = $false
           $attempt = 0
           while ((Get-Date) -lt $deadline) {
             $attempt++
+            if ($bp.HasExited) { Ann "backend exited early code=$($bp.ExitCode)" }
+            if ($fp.HasExited) { Ann "frontend exited early code=$($fp.ExitCode)" }
             try {
               $h = Invoke-RestMethod -Uri http://localhost:8000/api/health -TimeoutSec 5
               Ann "health attempt #$attempt -> status=$($h.status) version=$($h.version)"
@@ -304,11 +311,17 @@ jobs:
             Start-Sleep -Seconds 5
           }
           if (-not $ok) { throw "backend health endpoint never came up" }
-          try {
-            $front = Invoke-WebRequest -Uri http://localhost:3000/login -TimeoutSec 15 -UseBasicParsing
-            Ann "frontend /login -> $($front.StatusCode)"
-            if ($front.StatusCode -ne 200) { throw "frontend /login returned $($front.StatusCode)" }
-          } catch { Ann "frontend /login failed: $($_.Exception.Message)"; throw }
+          $fdeadline = (Get-Date).AddMinutes(1)
+          $fok = $false
+          while ((Get-Date) -lt $fdeadline) {
+            try {
+              $front = Invoke-WebRequest -Uri http://localhost:3000/login -TimeoutSec 15 -UseBasicParsing
+              Ann "frontend /login -> $($front.StatusCode)"
+              if ($front.StatusCode -eq 200) { $fok = $true; break }
+            } catch { Ann "frontend /login failed: $($_.Exception.Message)" }
+            Start-Sleep -Seconds 5
+          }
+          if (-not $fok) { throw "frontend /login never returned 200" }
           Write-Host "start.bat smoke OK: backend $($h.version), frontend 200"
 
       - name: Upload bootstrap logs
@@ -320,4 +333,8 @@ jobs:
             logs/bootstrap.log
             logs/backend.log
             logs/frontend.log
+            logs/backend-smoke.out.log
+            logs/backend-smoke.err.log
+            logs/frontend-smoke.out.log
+            logs/frontend-smoke.err.log
           if-no-files-found: warn
