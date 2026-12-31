@@ -16,7 +16,7 @@ def rov_tree(node: Any, discount_rate: Any=0.07, static_npv: Any=None) -> dict[s
         children = nd.get("children", [])
         if t == "chance":
             total_p = sum(float(c.get("probability", 0)) for c in children) or 1.0
-            v = sum(float(c.get("probability",0))/total_p * ev(c["node"], depth+1)[0] / (1+discount_rate)**depth if False else float(c.get("probability",0))/total_p * ev(c["node"], depth+1)[0] for c in children)
+            v = sum(float(c.get("probability",0))/total_p * ev(c["node"], depth+1)[0] for c in children)
             return v, nd.get("name","chance")
         if t == "decision":
             best, best_name, _best_child = -float("inf"), None, None

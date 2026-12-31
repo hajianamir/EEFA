@@ -200,3 +200,22 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - Auth UX: `/login` page, JWT-aware API client (`lib/api.ts`) with unified error-envelope parsing and 401 re-login routing, route guard, current-user display from `/api/v1/me`; removed the misleading client-side role switcher (authority is the token role); Monte Carlo SSE uses `?access_token=`.
 - Playwright + axe-core E2E spec rewritten for the JWT flow (`npm run e2e`); execution pending a browser environment (recorded honestly, Phase D wires it into the compliance gate).
 - Version 1.5.0 across pyproject/frontend/health. Build: 26 routes; typecheck clean; full-stack smoke: login → cashflow NPV matches Phase-A golden; unauthenticated → 401. Milestone: `docs/milestones/phase-c-frontend-rebuild.md`.
+
+
+## Phase E — 2026-12-30 (defensibility re-audit, D33 closure)
+
+- Re-verified every `docs/VERIFICATION_REPORT.md` verdict against current code:
+  final dispositions **0 NOT FIXED / 0 CLAIM FALSE (open)**; N1/N3 closed as
+  confirmed-false audit claims. `docs/BLOCKERS.md` cleared → compliance gate
+  **29/29** (suite 243 passed).
+- Boundary validation hardened (D10): `_require` guards on 8 secondary calc
+  endpoints — missing payload keys now return the 422 validation envelope
+  instead of unhandled 500s (KeyError/TypeError); unknown kwargs → 422.
+  Failing-before 12 → passing-after in `backend/tests/test_phase_e_enforcement.py`.
+- Dead code removed (D33): `if False else` branch in `modules/rov.py`;
+  `_last_draws_by` NameError band-aid in `finance/service.py`;
+  `proj_cfs` placeholder pass rebuilt as a single-pass computation
+  (golden NPV 4444961.09 / minDSCR / balance 0.0 unchanged, pinned by tests).
+- DEFECTS F2–F5 closure notes recorded (deps declared; correlations forwarded;
+  vestigial header params removed; technology required on levelized payloads).
+  F9/F10 remain open Low (user-deferred).

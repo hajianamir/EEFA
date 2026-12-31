@@ -6,7 +6,7 @@ with the reason and the upgrade path. No citations are fabricated.
 
 ## Test evidence (this build)
 
-- `pytest` (backend/tests + per-package enforcement suites) → **228 passed** at enforcement Phase D incl. coverage-extension tests (legacy suites + Phase A–D enforcement tests; see Enforcement section below) (engine golden/hand-calc tests + API/integration:
+- `pytest` (backend/tests + per-package enforcement suites) → **243 passed** at enforcement Phase E (legacy suites + Phase A–D enforcement tests + Phase D coverage-extension + Phase E re-audit tests; see Enforcement section below) (engine golden/hand-calc tests + API/integration:
   project→scenario→compare→approve→report flow, role enforcement, carbon 422 enforcement).
 - `npm run build` (Next.js 16.5.3, TypeScript strict) → **compiled successfully**.
 - Live smoke: backend `/api/health` OK; frontend HTTP 200; `/api/cashflow` via the Next

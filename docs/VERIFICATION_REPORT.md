@@ -5,6 +5,13 @@ Auditor prompt: "Verification & Enforcement Agent" (Section 2 claims re-verified
 against current code; the prompt's Section 2 evidence describes the **v1.3.0
 snapshot** merged by PR #1 — every line below was re-checked against v1.7.0).
 
+> **Phase E re-verification (2026-12-30, later the same day):** every verdict below
+> was re-checked against current code after remediation Phases A–E (commits
+> `f1326b0`…`685b254` + Phase E fixes). Final dispositions are in
+> **"Phase E re-verification"** at the end of this file: **0 NOT FIXED, 0 CLAIM
+> FALSE remaining open** (N1/N3 were confirmed false audit claims, closed without
+> code change). The original audit text is preserved verbatim as history.
+
 ## Method (what was actually read/run — no claim taken on trust)
 
 Files read in full: `backend/app/modules/finance.py` (1–1292), `valuation.py`
@@ -426,3 +433,54 @@ residue itemized above. Equally, the audit prompt's §2 "verified findings"
 describe the superseded v1.3.0 tree and are **false against current main** for
 N1, N3, and most of §2.1. Remediation of the genuine residue is planned in
 `docs/REMEDIATION_PLAN.md` and paused for approval per the enforcement sequence.
+
+
+---
+
+## Phase E re-verification — final dispositions (2026-12-30, post-remediation)
+
+Every verdict above was re-checked against current code (enforcement Phases A–E).
+Evidence standard: failing-before/passing-after tests, full-suite re-run, gate
+output, CI runs. Key runs: `backend/tests/test_phase_e_enforcement.py` (12 failed
+pre-fix → 15 passed post-fix), full suite **243 passed**, coverage gate PASS on
+all 10 buckets (finance 91.5/77.4, valuation 94.1/84.4, risk 90.5/79.1, carbon
+95.7/81.8, carriers 95.6/88.8, levelized 97.0/88.3, savings 100/100, core
+99.2/91.4, routers 98.5/95.8, main 96.9/83.3), compliance gate **29/29**, CI runs
+53024794056 / 53025966329 / 53034893159 both jobs GREEN. Golden values unchanged:
+cashflow NPV 4444961.09, minDSCR 2.1580460687691394, balance check 0.0.
+
+| Item | Audit verdict | Phase E disposition | Evidence |
+|---|---|---|---|
+| D1–D8, D11–D15, D17, D22, D26, D27, N4 | FIXED | FIXED (re-verified) | Full suite + goldens; semantics pinned by test_d* suites |
+| D18 | FIXED | FIXED | CI PostgreSQL 16 service run green (53034893159) — server execution now evidenced |
+| D19 | FIXED* | FIXED | F4 closed (below); JWT-claims-only authorization (`test_role_header_spoofing_ignored`) |
+| D9 | PARTIALLY FIXED | FIXED | Unknown carrier → 422 + unit check (`finance/service.py:175-181`); `test_finance_enforcement.py:21,27,36` |
+| D10 | PARTIALLY FIXED | FIXED | Strict per-endpoint models (`extra="forbid"`, 9 endpoints, Phase B) + Phase E `_require` boundary 422s on 8 secondary calc endpoints (missing keys → 422 envelope, not 500); `test_phase_e_enforcement.py` |
+| D16 | PARTIALLY FIXED | FIXED* | `finance/valuation/carbon/risk` are packages (`schemas.py/service.py/formulas.py/tests`; carbon+risk also `repository.py`). Residual: migrations centralized (Alembic `0001_initial`) rather than per-module — single chain by design |
+| D20 | PARTIALLY FIXED | FIXED | Boundary validation (D10) + `/api/monte-carlo` forwards `correlations` (F3 closed) |
+| D21 | PARTIALLY FIXED | FIXED | `main.py` 829 → 55 lines; routes extracted to `routers/` (calc, carriers, levelized, projects, reports, system, schemas, deps) |
+| D23 | PARTIALLY FIXED | FIXED* | ESLint 9 flat config + Prettier + vitest installed (Phase C); `lint`/`test`/`typecheck`/`e2e` scripts. Residual: Clerk/Auth.js deviation — self-issued JWT, explicitly approved (STANDARDS_CLAIMS_MATRIX row 11) |
+| D24 | PARTIALLY FIXED | FIXED | NumField `error` prop → role="alert" + `aria-invalid` + `aria-describedby` (`ui.tsx:104,129`); `ui.test.tsx` |
+| D25 | PARTIALLY FIXED | FIXED | Invalid entry propagates 0, never NaN (`ui.tsx:62-64`); vitest suite green in gate + CI |
+| D28 | PARTIALLY FIXED | FIXED | Axe executed in CI Playwright job (runs …25966329 / …34893159 green) |
+| D29 | PARTIALLY FIXED | FIXED | Structured `CITATIONS` registry + `GET /api/assumptions` + citation blocks in 4 report builders + `/help/assumptions` page (Phase D) |
+| D30 | PARTIALLY FIXED | FIXED* | Citations are structured dicts, parity-tested vs YAML. Residual: generation direction is code→YAML mirror (auditor asked inverse); documented and gate-enforced either way |
+| D31 | PARTIALLY FIXED | FIXED | Coverage gate ≥85/75 PASS on all 10 buckets; `.github/workflows/ci.yml` (gate + Playwright/axe + PostgreSQL + Windows smoke) |
+| D32 | PARTIALLY FIXED | FIXED | Gate parses `COMPLIANCE_REPORT.md` test refs (phantom refs fail); `docs/STANDARDS_CLAIMS_MATRIX.md`; gate runs in CI |
+| D33 | PARTIALLY FIXED | FIXED | Phase E removals: rov `if False else` dead branch, finance `_last_draws_by` NameError band-aid, `proj_cfs` placeholder pass → single-pass build, `x_actor`/`x_user_role` params gone (F4); source-scan tests pin absence. (Construction-period t=0 `0.0` seed is legitimate timeline init, not a placeholder pass.) |
+| N1 | CLAIM FALSE | CLOSED — audit claim false vs current code | `core/*` live-wired (imports, lifespan `init_db()`, middleware); unchanged since audit |
+| N2 | PARTIALLY FIXED | FIXED | README WCAG line qualified (`README.md:41`, Phase D; F1 closed); docs parity gate-enforced |
+| N3 | CLAIM FALSE | CLOSED — audit claim false; execution now evidenced | `start.bat` (`pushd frontend`) + Windows CI smoke job green (53034893159) |
+| N5 | NOT FIXED | FIXED | Module packages exist (D16 evidence) |
+| N6 | PARTIALLY FIXED | FIXED* | Evidence artifacts: `logs/`, `docs/milestones/`, CI check-runs. Residual: rendered screenshots not retained as files; a11y evidence lives in CI runs |
+| N7 | PARTIALLY FIXED | FIXED* | CHANGELOG entries carry defect IDs + commit hashes (Phase D cites `5c04c55`). Residual: pre-enforcement 1.0.0–1.3.0 entries predate the convention |
+
+\* FIXED with a documented minor residual (limitation stated, claim not overstated).
+
+**Final counts:** NOT FIXED **0** · CLAIM FALSE (open) **0** · PARTIALLY FIXED
+remaining **0** (asterisked residuals above are documented limitations, and are
+tracked where actionable: F9/F10 in `docs/DEFECTS.md`). The §2.1 audit claims
+(repositories/outbox/check_compliance absent; `main.py` sqlite3/X-Role; frontend
+stack; version contradiction) remain CLAIM FALSE against current code — closed,
+no action. The prior agent's "all D1–D33 fixed" claim is superseded by this
+re-verification. `docs/BLOCKERS.md` is cleared; gate D33 passes (29/29).

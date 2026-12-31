@@ -490,10 +490,8 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
         idc_total, fees_total = new_idc, new_fees
 
     debt_drawn_cash = sum(t["principal_usd"] for t in principals)
-    try:
-        _last_draws_by, _last_fees_by = draws_by, fees_by  # noqa: F821 - set in debt loop when construction>0
-    except NameError:
-        _last_draws_by, _last_fees_by = [], []
+    # draws_by/fees_by are always assigned in the debt loop above (range(8) runs >=1 iteration).
+    _last_draws_by, _last_fees_by = draws_by, fees_by
     # balance COD includes drawn cash + capitalised IDC + debt share of fees already in draws;
     # construction_calc draws include fee debt-share, IDC accrued added to balance:
     debt_balance_cod = debt_drawn_cash + (idc_total if construction_years > 0 else 0.0)
@@ -823,15 +821,11 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
         ebt_u = ebitda_arr[y - 1] - dep_y + grant_amort_annual + gain_y + salv_y - decom_y
         _, taxable_u2, _ = led_u2.apply(y, ebt_u)
         unlev_tax_by_year.append(taxable_u2 * tax_rate)
+    # Project (unlevered) series in ONE pass (Phase E, D33): ops-year flows are
+    # appended directly (VAT recovery year 1, sale proceeds, measure capex).
+    # Previously a placeholder-0.0 pass was appended then overwritten in place.
     for r in rows:
         y = r["year"]
-        proj_cfs.append(0.0)  # filled precisely in the project-series pass below (D33 cleanup)
-        equity_cfs.append(r["equity_cashflow"])
-    # fix project series precisely (VAT recovery year 1, sale proceeds, measure capex)
-    base_idx = len(equity_cfs) - len(rows)
-    for i, r in enumerate(rows):
-        y = r["year"]
-        idx = base_idx + i
         val = ebitda_arr[y - 1] / P - unlev_tax_by_year[y - 1] / P - wc_change_arr[y - 1] / P
         if y == life:
             val -= decom_usd / P
@@ -843,7 +837,8 @@ def build_cashflow(inp: dict[str, Any]) -> dict[str, Any]:
             val += salvage_pct * eligible0 / P
         if measure_year == y:
             val -= measure_capex_total / P
-        proj_cfs[idx] = val
+        proj_cfs.append(val)
+        equity_cfs.append(r["equity_cashflow"])
     # NOTE construction-period project flows already include spend; ops start index aligns with dates[ops_start_idx]=COD
     # trim/pad dates to cf length
     while len(dates) < len(proj_cfs):

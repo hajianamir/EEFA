@@ -20,6 +20,14 @@ from .schemas import CalcIn, CarbonIn, CashflowIn, CbdcIn, FirmIn, LcoeIn, LcosI
 router = APIRouter()
 
 
+def _require(payload: dict[str, Any], *keys: str) -> None:
+    """Boundary presence validation for free-form CalcIn payloads (Phase E, D10/D20):
+    missing required fields are a 422 validation envelope, not an unhandled 500."""
+    missing = [k for k in keys if k not in payload]
+    if missing:
+        raise HTTPException(422, f"payload is missing required field(s): {', '.join(missing)}")
+
+
 @router.post("/api/lcoe")
 def api_lcoe(body: LcoeIn) -> dict[str, Any]:
     p = body.payload
@@ -129,11 +137,17 @@ def mc_stream(n: int = 500, seed: int = 42) -> StreamingResponse:
 
 @router.post("/api/rov")
 def api_rov(body: CalcIn) -> dict[str, Any]:
-    p = body.payload; return eng.rov_tree(p["tree"], discount_rate=p.get("discount_rate", 0.07), static_npv=p.get("static_npv"))
+    p = body.payload; _require(p, "tree")
+    return eng.rov_tree(p["tree"], discount_rate=p.get("discount_rate", 0.07), static_npv=p.get("static_npv"))
 
 
 @router.post("/api/environmental")
-def api_env(body: CalcIn) -> dict[str, Any]: return eng.environmental(**body.payload)
+def api_env(body: CalcIn) -> dict[str, Any]:
+    _require(body.payload, "technology", "capacity_kw")
+    try:
+        return eng.environmental(**body.payload)
+    except TypeError as ex:
+        raise HTTPException(422, str(ex))
 
 
 @router.post("/api/proforma")
@@ -141,25 +155,40 @@ def api_proforma(body: CalcIn) -> dict[str, Any]: return eng.proforma(eng.build_
 
 
 @router.post("/api/dispatch")
-def api_dispatch(body: CalcIn) -> dict[str, Any]: return eng.dispatch(**body.payload)
+def api_dispatch(body: CalcIn) -> dict[str, Any]:
+    _require(body.payload, "technology", "capacity_mw")
+    try:
+        return eng.dispatch(**body.payload)
+    except TypeError as ex:
+        raise HTTPException(422, str(ex))
 
 
 @router.post("/api/forecast")
 def api_forecast(body: CalcIn) -> dict[str, Any]:
-    p = body.payload; return {**eng.holt_forecast(p["series"], periods=p.get("periods", 12)),
+    p = body.payload; _require(p, "series")
+    return {**eng.holt_forecast(p["series"], periods=p.get("periods", 12)),
             "predictive_maintenance": eng.predictive_maintenance_cost(p.get("age_years", 10)) if "age_years" in p else None}
 
 
 @router.post("/api/climate")
-def api_climate(body: CalcIn) -> dict[str, Any]: return eng.climate_resilience(**body.payload)
+def api_climate(body: CalcIn) -> dict[str, Any]:
+    _require(body.payload, "scenario", "annual_generation_mwh", "annual_opex")
+    try:
+        return eng.climate_resilience(**body.payload)
+    except TypeError as ex:
+        raise HTTPException(422, str(ex))
 
 
 @router.post("/api/mcda")
-def api_mcda(body: CalcIn) -> dict[str, Any]: return eng.mcda(body.payload["criteria_scores"], body.payload["weights"])
+def api_mcda(body: CalcIn) -> dict[str, Any]:
+    _require(body.payload, "criteria_scores", "weights")
+    return eng.mcda(body.payload["criteria_scores"], body.payload["weights"])
 
 
 @router.post("/api/portfolio")
-def api_port(body: CalcIn) -> dict[str, Any]: return eng.portfolio_optimize(body.payload["projects"], body.payload["budget_usd"])
+def api_port(body: CalcIn) -> dict[str, Any]:
+    _require(body.payload, "projects", "budget_usd")
+    return eng.portfolio_optimize(body.payload["projects"], body.payload["budget_usd"])
 
 
 @router.post("/api/gis")
@@ -171,5 +200,6 @@ def api_gis(body: CalcIn) -> dict[str, Any]:
 
 @router.post("/api/narrative")
 def api_narrative(body: CalcIn) -> dict[str, Any]:
-    p = body.payload; base = eng.build_cashflow(p["inputs"]); sens = eng.sensitivity(p["inputs"], p.get("params", {}))
+    p = body.payload; _require(p, "inputs")
+    base = eng.build_cashflow(p["inputs"]); sens = eng.sensitivity(p["inputs"], p.get("params", {}))
     return {"narrative": eng.driver_narrative(base, sens), "indicators": base["indicators"]}
