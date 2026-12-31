@@ -2,7 +2,8 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { flexRender, getCoreRowModel, useReactTable, type ColumnDef } from "@tanstack/react-table";
-import { apiFetch, getJSON } from "@/lib/api";
+import { apiFetch, errMsg, getJSON } from "@/lib/api";
+import type { CashflowIndicators, ScenarioInputs } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, defaultsFor, fmtMoney, fmtPct, fmtX } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, OkNotice } from "@/components/ui";
@@ -10,8 +11,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
-type ProjectRow = { id: string; name: string; status: string; approved_by: string | null; indicators: any };
-type CompareRow = { scenario: string; indicators: any };
+type ProjectRow = { id: string; name: string; status: string; approved_by: string | null; indicators: CashflowIndicators };
+type CompareRow = { scenario: string; indicators: CashflowIndicators };
 
 const projectColumns: ColumnDef<ProjectRow>[] = [
   { accessorKey: "name", header: "Project" },
@@ -78,7 +79,7 @@ export default function ScenariosPage() {
   const [msg, setMsg] = useState("");
   const [scenarioName, setScenarioName] = useState("Low-price case (−30% power price)");
   const [variant, setVariant] = useState("price");
-  const baseInputs: any = {
+  const baseInputs: ScenarioInputs = {
     technology,
     capacity_kw: d.capacity_kw,
     electricity_price_usd_mwh: 80,
@@ -93,7 +94,7 @@ export default function ScenariosPage() {
 
   const projectsQuery = useQuery({
     queryKey: ["projects"],
-    queryFn: async () => (await getJSON("/api/v1/projects")).projects as ProjectRow[],
+    queryFn: async () => (await getJSON<{ projects: ProjectRow[] }>("/api/v1/projects")).projects,
   });
 
   async function save() {
@@ -111,8 +112,8 @@ export default function ScenariosPage() {
       setCompare([{ scenario: "Base case", indicators: j.indicators }]);
       setMsg(`Project saved: ${projectName} (ID ${j.id.slice(0, 8)}…). Base-case scenario created.`);
       projectsQuery.refetch();
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
 
@@ -120,12 +121,12 @@ export default function ScenariosPage() {
     setErr("");
     setMsg("");
     try {
-      const comp = await getJSON(`/api/projects/${id}/compare`);
+      const comp = await getJSON<{ scenarios: CompareRow[] }>(`/api/projects/${id}/compare`);
       setProject(id, name);
       setCompare(comp.scenarios || []);
       setMsg(`Opened project "${name}" — comparison loaded below.`);
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
 
@@ -153,11 +154,11 @@ export default function ScenariosPage() {
         const j = await r.json().catch(() => ({}));
         throw new Error(j?.error?.message || "Scenario creation failed");
       }
-      const comp = await getJSON(`/api/projects/${projectId}/compare`);
+      const comp = await getJSON<{ scenarios: CompareRow[] }>(`/api/projects/${projectId}/compare`);
       setCompare(comp.scenarios);
       setMsg(`Scenario "${scenarioName}" added — comparison refreshed below.`);
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
 
@@ -179,8 +180,8 @@ export default function ScenariosPage() {
         );
       setMsg(`Project approved by ${j.approved_by}. Status recorded in audit trail.`);
       projectsQuery.refetch();
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
 

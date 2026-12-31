@@ -42,3 +42,4 @@ Gate: D33 check FAILS by design (open B-E blockers). See docs/milestones/phase-A
 2026-12-30 Phase D close-out: CI run 53024794056 both jobs GREEN (ubuntu gates+Playwright/axe+PostgreSQL smoke; windows start.bat smoke). Local gate 28/29 (D33 only, by design). 194 passed. Test files anchored to __file__ (cwd-independent).
 2026-12-30 Phase D extension: coverage bar extended to core/routers/main (≥85/75 in-gate); 34 tests, suite 228 passed; core 99.2/91.4 routers 99.0/96.1 main 96.9/83.3; gate 28/29 (D33 only)
 2026-12-30 Phase E: pytest 243 passed; coverage gate PASS (10 buckets >=85/75); compliance gate 29/29; test_phase_e_enforcement 15 passed (12 failing-before)
+2026-12-30 Phase F: eslint 0 problems (no-explicit-any=error), tsc strict 0 errors, vitest 7 passed, next build green; F9 143->0 explicit any, F10 18->0 set-state-in-effect directives

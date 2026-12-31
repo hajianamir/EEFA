@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { EnvironmentalResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, defaultsFor, fmtMoney, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField, TechParamFields } from "@/components/ui";
@@ -9,41 +10,51 @@ export default function EnvPage() {
   const { technology, carrier } = useStore();
   const tech = TECHNOLOGIES[technology];
   const d = useMemo(() => defaultsFor(technology, carrier), [technology, carrier]);
-  const [capKw, setCapKw] = useState(10000);
+  const [capKw, setCapKw] = useState(() => d.capacity_kw);
   const [socialCost, setSocialCost] = useState(50);
   const [waterPrice, setWaterPrice] = useState(0.5);
   const [embodied, setEmbodied] = useState(1.2);
-  const [params, setParams] = useState<Record<string, number>>({});
-  const [r, setR] = useState<any>(null);
+  const [params, setParams] = useState<Record<string, number>>(() => Object.fromEntries(tech.fields.map((f) => [f.key, f.def])));
+  const [r, setR] = useState<EnvironmentalResult | null>(null);
   const [err, setErr] = useState("");
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- intentional trigger deps (effect reads latest state via closure); see also set-state-in-effect justification */
-  useEffect(() => {
+  // Reset tech-derived fields during render when technology/carrier changes
+  // (render-phase adjustment per React docs; F10 restructure — replaces the
+  // set-state-in-effect reset below).
+  const techKey = `${technology}|${carrier}`;
+  const [prevTechKey, setPrevTechKey] = useState(techKey);
+  if (prevTechKey !== techKey) {
+    setPrevTechKey(techKey);
     setParams(Object.fromEntries(tech.fields.map((f) => [f.key, f.def])));
     setCapKw(d.capacity_kw);
-  }, [technology, carrier]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
-  async function run() {
-    setErr("");
-    try {
-      setR(
-        await postJSON("/api/environmental", {
-          technology,
-          capacity_kw: capKw,
-          social_cost_t: socialCost,
-          water_price_m3: waterPrice,
-          embodied_mwh_per_kw: embodied,
-          discount_rate: 0.07,
-        }),
-      );
-    } catch (e: any) {
-      setErr(String(e.message || e));
-    }
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
+  // Fetch-on-inputs-change: error cleared during render when inputs change;
+  // state set only in promise continuations; stale responses dropped (F10).
+  const inputKey = [technology, capKw, socialCost, waterPrice, embodied].join("|");
+  const [prevInputKey, setPrevInputKey] = useState(inputKey);
+  if (prevInputKey !== inputKey) {
+    setPrevInputKey(inputKey);
+    if (err) setErr("");
+  }
   useEffect(() => {
-    run();
+    let cancelled = false;
+    postJSON<EnvironmentalResult>("/api/environmental", {
+      technology,
+      capacity_kw: capKw,
+      social_cost_t: socialCost,
+      water_price_m3: waterPrice,
+      embodied_mwh_per_kw: embodied,
+      discount_rate: 0.07,
+    })
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [technology, capKw, socialCost, waterPrice, embodied]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   return (
     <ModuleShell
       title="Environmental & Social LCOE"

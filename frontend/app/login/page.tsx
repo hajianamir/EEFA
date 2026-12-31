@@ -38,8 +38,8 @@ export default function LoginPage() {
       setAuth(res.access_token, res.user);
       router.push("/");
       router.refresh();
-    } catch (e: any) {
-      setServerError(e?.message ? `Sign-in failed: ${e.message}` : "Sign-in failed. Check your username and password.");
+    } catch (e: unknown) {
+      setServerError(e instanceof Error && e.message ? `Sign-in failed: ${e.message}` : "Sign-in failed. Check your username and password.");
     }
   }
 

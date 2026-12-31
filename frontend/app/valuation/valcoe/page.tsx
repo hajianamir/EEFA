@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { ValcoeResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField, ResultTable } from "@/components/ui";
@@ -9,38 +10,39 @@ export default function ValcoePage() {
   const { technology } = useStore();
   const tech = TECHNOLOGIES[technology];
   const [f, setF] = useState({ energy_x: 55, energy_sys: 70, cap_sys_credit: 0.5, cap_price: 50, flex_sys: 0.6, renewable_share: 0.3, discount: 0.07 });
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<ValcoeResult | null>(null);
   const [err, setErr] = useState("");
-  /* eslint-disable react-hooks/set-state-in-effect -- intentional trigger deps (effect reads latest state via closure); see also set-state-in-effect justification */
-  useEffect(() => {
-    setF((s) => ({ ...s }));
-  }, [technology]);
-  /* eslint-enable react-hooks/set-state-in-effect */
-  async function run() {
-    setErr("");
-    try {
-      setR(
-        await postJSON("/api/valcoe", {
-          technology,
-          discount_rate: f.discount,
-          energy_value_x: f.energy_x,
-          energy_value_system: f.energy_sys,
-          capacity_credit_system: f.cap_sys_credit,
-          capacity_price_kw_yr: f.cap_price,
-          flexibility_system: f.flex_sys,
-          renewable_share: f.renewable_share,
-        }),
-      );
-    } catch (e: any) {
-      setErr(String(e.message || e));
-    }
+  // (Previously a no-op setF({...s}) effect on technology change existed only
+  // to force refetches; technology is already a fetch dependency below, and
+  // the error note is cleared via render-phase adjustment — F10.)
+  const [prevFetchInputs, setPrevFetchInputs] = useState({ f, technology });
+  if (prevFetchInputs.f !== f || prevFetchInputs.technology !== technology) {
+    setPrevFetchInputs({ f, technology });
+    if (err) setErr("");
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
   useEffect(() => {
-    run();
+    let cancelled = false;
+    postJSON<ValcoeResult>("/api/valcoe", {
+      technology,
+      discount_rate: f.discount,
+      energy_value_x: f.energy_x,
+      energy_value_system: f.energy_sys,
+      capacity_credit_system: f.cap_sys_credit,
+      capacity_price_kw_yr: f.cap_price,
+      flexibility_system: f.flex_sys,
+      renewable_share: f.renewable_share,
+    })
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [f, technology]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
-  const set = (k: string) => (v: number) => setF((s) => ({ ...s, [k]: v }));
+  const set = (k: keyof typeof f) => (v: number) => setF((s) => ({ ...s, [k]: v }));
   return (
     <ModuleShell
       title="VALCOE — Value-Adjusted LCOE"
@@ -61,8 +63,8 @@ export default function ValcoePage() {
         <KpiCard
           label="VALCOE (USD/MWh)"
           value={r ? fmt2(r.valcoe_usd_mwh) : "—"}
-          tone={r && r.valcoe_usd_mwh < r.lcoe_usd_mwh ? "pos" : "neg"}
-          sub={r ? (r.valcoe_usd_mwh < r.lcoe_usd_mwh ? "System value exceeds plant cost penalty" : "Value penalty vs system average") : ""}
+          tone={r && Number(r.valcoe_usd_mwh) < Number(r.lcoe_usd_mwh) ? "pos" : "neg"}
+          sub={r ? (Number(r.valcoe_usd_mwh) < Number(r.lcoe_usd_mwh) ? "System value exceeds plant cost penalty" : "Value penalty vs system average") : ""}
         />
         <KpiCard label="Energy adjustment" value={r ? fmt2(r.energy_adjustment) : "—"} sub="USD/MWh" />
         <KpiCard label="Capacity adjustment" value={r ? fmt2(r.capacity_adjustment) : "—"} sub="USD/MWh" />

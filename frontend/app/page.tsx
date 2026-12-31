@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { postJSON, getJSON } from "@/lib/api";
+import { errMsg, postJSON, getJSON } from "@/lib/api";
+import type { CashflowIndicators, CashflowResult, HealthResult, LcoeResult } from "@/lib/types";
 import { useQuery } from "@tanstack/react-query";
 import { ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -27,8 +28,8 @@ export default function Dashboard() {
   const [params, setParams] = useState<Record<string, number>>(() => Object.fromEntries(tech.fields.map((f) => [f.key, f.def])));
   const [capKw, setCapKw] = useState(dflt.capacity_kw);
   const [price, setPrice] = useState(dflt.price_value);
-  const [result, setResult] = useState<any>(null);
-  const [lcoeVal, setLcoeVal] = useState<any>(null);
+  const [result, setResult] = useState<CashflowResult | null>(null);
+  const [lcoeVal, setLcoeVal] = useState<number | null>(null);
   const [err, setErr] = useState("");
   const c = CARRIERS[carrier];
 
@@ -42,50 +43,81 @@ export default function Dashboard() {
     setCapKw(dflt.capacity_kw);
     setPrice(dflt.price_value);
   }
-  /* eslint-disable react-hooks/set-state-in-effect -- intentional trigger deps (effect reads latest state via closure); see also set-state-in-effect justification */
-  useEffect(() => {
+  // Reset the carrier price during render when the carrier changes
+  // (render-phase adjustment per React docs; F10 restructure).
+  const [prevCarrier, setPrevCarrier] = useState(carrier);
+  if (carrier !== prevCarrier) {
+    setPrevCarrier(carrier);
     setPrice(CARRIERS[carrier].defaultPrice);
-  }, [carrier]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  }
 
+  function buildInputs(): Record<string, number | string | boolean> {
+    const inputs: Record<string, number | string | boolean> = {
+      technology,
+      capacity_kw: capKw,
+      capacity_factor: tech.cf,
+      capex_usd_kw: tech.capex_kw,
+      electricity_price_usd_mwh: carrier === "electricity" ? price : 80,
+      discount_rate: 0.07,
+      debt_fraction: 0.6,
+      debt_rate: 0.05,
+      debt_tenor_years: 15,
+      tax_rate: 0.25,
+      degradation: params["degradation"] ?? 0.005,
+    };
+    tech.fields.forEach((f) => {
+      if (f.mapped) inputs[f.mapped] = params[f.key];
+    });
+    if (params["fuel_usd_mwh"] != null) inputs.fuel_usd_mwh = params["fuel_usd_mwh"];
+    return inputs;
+  }
+  async function fetchAll() {
+    const [cf, lc] = await Promise.all([
+      postJSON<CashflowResult>("/api/cashflow", buildInputs()),
+      postJSON<LcoeResult>("/api/lcoe", { technology, discount_rate: 0.07, degradation: params["degradation"] ?? 0 }),
+    ]);
+    return { cf, lc };
+  }
+  // Button-triggered recalculate: clearing the error synchronously in the
+  // event handler is the sanctioned pattern (no effect involved).
   async function run() {
     setErr("");
     try {
-      const inputs: any = {
-        technology,
-        capacity_kw: capKw,
-        capacity_factor: tech.cf,
-        capex_usd_kw: tech.capex_kw,
-        electricity_price_usd_mwh: carrier === "electricity" ? price : 80,
-        discount_rate: 0.07,
-        debt_fraction: 0.6,
-        debt_rate: 0.05,
-        debt_tenor_years: 15,
-        tax_rate: 0.25,
-        degradation: params["degradation"] ?? 0.005,
-      };
-      tech.fields.forEach((f) => {
-        if (f.mapped) inputs[f.mapped] = params[f.key];
-      });
-      if (params["fuel_usd_mwh"] != null) inputs.fuel_usd_mwh = params["fuel_usd_mwh"];
-      const [cf, lc] = await Promise.all([
-        postJSON("/api/cashflow", inputs),
-        postJSON("/api/lcoe", { technology, discount_rate: 0.07, degradation: params["degradation"] ?? 0 }),
-      ]);
+      const { cf, lc } = await fetchAll();
       setResult(cf);
       setLcoeVal(lc.lcoe_usd_mwh);
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
+  // Fetch-on-selection-change: error cleared during render when technology/
+  // carrier changes; state set only in continuations; stale dropped (F10).
+  const selectionKey = `${technology}|${carrier}`;
+  const [prevSelectionKey, setPrevSelectionKey] = useState(selectionKey);
+  if (prevSelectionKey !== selectionKey) {
+    setPrevSelectionKey(selectionKey);
+    if (err) setErr("");
+  }
   useEffect(() => {
-    run();
+    let cancelled = false;
+    fetchAll()
+      .then(({ cf, lc }) => {
+        if (!cancelled) {
+          setResult(cf);
+          setLcoeVal(lc.lcoe_usd_mwh);
+        }
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- triggers are technology/carrier only; parameter edits refetch via the button (previous behaviour)
   }, [technology, carrier]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
-  const health = useQuery({ queryKey: ["health"], queryFn: () => getJSON("/api/v1/health") });
+  const health = useQuery({ queryKey: ["health"], queryFn: () => getJSON<HealthResult>("/api/v1/health") });
 
-  const ind = result?.indicators || {};
+  const ind = (result?.indicators ?? {}) as CashflowIndicators;
   return (
     <section aria-labelledby="dash-h">
       <p className="crumb">EEFA · Overview</p>
@@ -115,7 +147,7 @@ export default function Dashboard() {
         <h2 style={{ marginTop: 0 }}>Quick indicators — {tech.label}</h2>
         <div className="grid kpis">
           <KpiCard label="LCOE (USD/MWh)" value={lcoeVal != null ? Number(lcoeVal).toFixed(1) : "—"} sub={tech.source} />
-          <KpiCard label="NPV (USD)" value={fmtMoney(ind.npv_usd)} tone={ind.npv_usd >= 0 ? "pos" : "neg"} sub="EN 17463 criterion NPV > 0" />
+          <KpiCard label="NPV (USD)" value={fmtMoney(ind.npv_usd)} tone={Number(ind.npv_usd) >= 0 ? "pos" : "neg"} sub="EN 17463 criterion NPV > 0" />
           <KpiCard label="Project IRR" value={fmtPct(ind.irr)} sub={`WACC hurdle 7.0%`} />
           <KpiCard label="Min DSCR" value={fmtX(ind.min_dscr)} tone={ind.min_dscr && ind.min_dscr < 1.2 ? "neg" : "pos"} sub="Bankability ≥ 1.20x" />
           <KpiCard label="Capacity factor" value={fmtPct(tech.cf)} sub={`${tech.life}-year life`} />

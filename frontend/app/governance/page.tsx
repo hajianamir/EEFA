@@ -87,11 +87,11 @@ export default function GovernancePage() {
 
   const auditQuery = useQuery({
     queryKey: ["audit"],
-    queryFn: async () => (await getJSON("/api/audit?limit=50")).audit as AuditRow[],
+    queryFn: async () => (await getJSON<{ audit: AuditRow[] }>("/api/audit?limit=50")).audit,
   });
   const outboxQuery = useQuery({
     queryKey: ["outbox"],
-    queryFn: async () => (await getJSON("/api/outbox?limit=50")).outbox as OutboxRow[],
+    queryFn: async () => (await getJSON<{ outbox: OutboxRow[] }>("/api/outbox?limit=50")).outbox,
   });
 
   function refresh() {

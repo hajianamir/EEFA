@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { GisResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES } from "@/lib/techMeta";
 import { ErrorNotice, ModuleShell, NumField } from "@/components/ui";
@@ -11,7 +12,7 @@ export default function DataPage() {
   const [lat, setLat] = useState(52.3702);
   const [lon, setLon] = useState(4.8952);
   const [name, setName] = useState("EEFA demo site — Amsterdam");
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<GisResult | null>(null);
   const [err, setErr] = useState("");
   const resource = technology.includes("wind")
     ? "wind"
@@ -20,19 +21,39 @@ export default function DataPage() {
       : technology === "hydro"
         ? "hydro"
         : "mixed";
+  // Button-triggered regenerate: clearing the error synchronously in the
+  // event handler is the sanctioned pattern (no effect involved).
   async function run() {
     setErr("");
     try {
-      setR(await postJSON("/api/gis", { name, lat, lon, resource }));
-    } catch (e: any) {
-      setErr(String(e.message || e));
+      setR(await postJSON<GisResult>("/api/gis", { name, lat, lon, resource }));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
+  // Fetch-on-coordinates/tech-change: error cleared during render when the
+  // trigger key changes (render-phase adjustment); state set only in promise
+  // continuations, stale responses dropped via `cancelled` (F10 restructure).
+  const triggerKey = `${lat}|${lon}|${technology}`;
+  const [prevTriggerKey, setPrevTriggerKey] = useState(triggerKey);
+  if (prevTriggerKey !== triggerKey) {
+    setPrevTriggerKey(triggerKey);
+    if (err) setErr("");
+  }
   useEffect(() => {
-    run();
+    let cancelled = false;
+    postJSON<GisResult>("/api/gis", { name, lat, lon, resource })
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- triggers are lat/lon/technology only; name/resource are read at fetch time (the button refetches on demand with current values)
   }, [lat, lon, technology]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   const d = 0.08;
   const bbox = `${lon - d},${lat - d * 0.7},${lon + d},${lat + d * 0.7}`;
   return (

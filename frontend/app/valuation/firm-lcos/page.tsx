@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { FirmLcoeResult, LcosResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField, ResultTable } from "@/components/ui";
@@ -10,22 +11,30 @@ export default function FirmPage() {
   const tech = TECHNOLOGIES[technology];
   const [firm, setFirm] = useState({ storage_capex_kw: 1169, overbuild: 1.2, complementarity: 0.1 });
   const [lcosIn, setLcosIn] = useState({ capex_kwh: 300, fom: 2, cycles: 300, dod: 0.9, rte: 0.88, charge_price: 40, life: 15 });
-  const [fr, setFr] = useState<any>(null);
-  const [lr, setLr] = useState<any>(null);
+  const [fr, setFr] = useState<FirmLcoeResult | null>(null);
+  const [lr, setLr] = useState<LcosResult | null>(null);
   const [err, setErr] = useState("");
-  async function run() {
-    setErr("");
-    try {
-      setFr(
-        await postJSON("/api/firm-lcoe", {
+  // Fetch-on-inputs-change (two sequential calls, as before): error cleared
+  // during render when inputs change; state set only in async continuations;
+  // stale responses dropped via `cancelled` (F10 restructure).
+  const [prevFetchInputs, setPrevFetchInputs] = useState({ technology, firm, lcosIn });
+  if (prevFetchInputs.technology !== technology || prevFetchInputs.firm !== firm || prevFetchInputs.lcosIn !== lcosIn) {
+    setPrevFetchInputs({ technology, firm, lcosIn });
+    if (err) setErr("");
+  }
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const frRes = await postJSON<FirmLcoeResult>("/api/firm-lcoe", {
           technology,
           storage_capex_kw: firm.storage_capex_kw,
           overbuild_factor: firm.overbuild,
           complementarity_discount: firm.complementarity,
-        }),
-      );
-      setLr(
-        await postJSON("/api/lcos", {
+        });
+        if (cancelled) return;
+        setFr(frRes);
+        const lrRes = await postJSON<LcosResult>("/api/lcos", {
           capex_kwh: lcosIn.capex_kwh,
           fom_kwh_yr: lcosIn.fom,
           cycles_per_year: lcosIn.cycles,
@@ -33,19 +42,18 @@ export default function FirmPage() {
           round_trip_efficiency: lcosIn.rte,
           charging_price_mwh: lcosIn.charge_price,
           life: lcosIn.life,
-        }),
-      );
-    } catch (e: any) {
-      setErr(String(e.message || e));
-    }
-  }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
-  useEffect(() => {
-    run();
+        });
+        if (!cancelled) setLr(lrRes);
+      } catch (e: unknown) {
+        if (!cancelled) setErr(errMsg(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [technology, firm, lcosIn]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
-  const sf = (k: string) => (v: number) => setFirm((s) => ({ ...s, [k]: v }));
-  const sl = (k: string) => (v: number) => setLcosIn((s) => ({ ...s, [k]: v }));
+  const sf = (k: keyof typeof firm) => (v: number) => setFirm((s) => ({ ...s, [k]: v }));
+  const sl = (k: keyof typeof lcosIn) => (v: number) => setLcosIn((s) => ({ ...s, [k]: v }));
   return (
     <ModuleShell
       title="Firm LCOE & LCOS (Storage)"

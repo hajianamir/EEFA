@@ -12,11 +12,10 @@ export default defineConfig([
   { linterOptions: { reportUnusedDisableDirectives: "warn" } },
   {
     rules: {
-      // API-boundary debt (docs/DEFECTS.md F9): ~140 explicit `any` where the
-      // frontend mirrors loosely-typed backend JSON. Backend strict schemas
-      // (Phase B) are the runtime contract; keep findings visible as warnings
-      // instead of blocking on a full API-surface typing refactor.
-      "@typescript-eslint/no-explicit-any": "warn",
+      // F9 closed (Phase F): the API boundary is typed (lib/types.ts +
+      // generic postJSON/getJSON/postRaw/getRaw + errMsg narrowing), so any
+      // new explicit `any` is a lint error, not a warning.
+      "@typescript-eslint/no-explicit-any": "error",
     },
   },
 ]);

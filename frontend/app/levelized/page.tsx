@@ -4,14 +4,15 @@ import Link from "next/link";
 import { ModuleShell, KpiCard, ErrorNotice, OkNotice } from "@/components/ui";
 import { useStore } from "@/lib/store";
 import { fmtMoney, fmt2 } from "@/lib/techMeta";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errMsg, getRaw, postRaw } from "@/lib/api";
+import type { LevelizedChainResult, LevelizedResult, LevelizedSaveResult } from "@/lib/types";
 
 type Field = {
   key: string;
   label: string;
   unit: string;
   section: string;
-  default: any;
+  default: string | number;
   min?: number;
   max?: number;
   step?: number;
@@ -30,7 +31,7 @@ type Schema = {
   standards: string[];
   selector_key: string;
   fields: Field[];
-  presets: Record<string, Record<string, any>>;
+  presets: Record<string, Record<string, string | number>>;
   formulas: string[];
 };
 type MetricMeta = {
@@ -52,20 +53,6 @@ const SECTION_LABEL: Record<string, string> = {
   financial: "Financial",
 };
 
-async function fetchJSON(url: string, init?: RequestInit) {
-  const r = await apiFetch(url, init);
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const e: any = (j as any)?.error;
-    throw new Error(
-      e?.message
-        ? `${e.message}${(e.field_errors || []).length ? ` (${(e.field_errors || []).map((f: any) => `${f.loc}: ${f.msg}`).join("; ")})` : ""}`
-        : `Request failed (${r.status})`,
-    );
-  }
-  return j;
-}
-const post = (url: string, body: any) => fetchJSON(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const selectorLabel = (k: string) =>
   ({ technology: "Heat technology", pathway: "Pathway", source_type: "Water source type", output_type: "Output form" })[k] || k;
 
@@ -74,8 +61,8 @@ export default function LevelizedPage() {
   const [metas, setMetas] = useState<MetricMeta[]>([]);
   const [active, setActive] = useState("lcoh_heat");
   const [schemas, setSchemas] = useState<Record<string, Schema>>({});
-  const [values, setValues] = useState<Record<string, Record<string, any>>>({});
-  const [preview, setPreview] = useState<Record<string, any>>({});
+  const [values, setValues] = useState<Record<string, Record<string, string | number>>>({});
+  const [preview, setPreview] = useState<Record<string, LevelizedResult>>({});
   const [compare, setCompare] = useState<string[]>(["lcoh_heat", "lcoh_h2"]);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
@@ -87,33 +74,49 @@ export default function LevelizedPage() {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    fetchJSON("/api/v1/levelized")
+    getRaw<{ metrics: MetricMeta[] }>("/api/v1/levelized")
       .then((d) => setMetas(d.metrics))
-      .catch((e) => setErr(String(e.message || e)));
+      .catch((e: unknown) => setErr(errMsg(e)));
   }, []);
 
+  const fetchSchema = useCallback(async (id: string): Promise<Schema> => getRaw<Schema>(`/api/v1/levelized/${id}/schema`), []);
+  const applySchema = useCallback((id: string, s: Schema) => {
+    setSchemas((prev) => ({ ...prev, [id]: s }));
+    setValues((prev) => {
+      if (prev[id]) return prev;
+      const init: Record<string, string | number> = Object.fromEntries(s.fields.map((f) => [f.key, f.default ?? 0]));
+      const sel = init[s.selector_key];
+      if (typeof sel === "string" && s.presets?.[sel]) Object.assign(init, s.presets[sel]);
+      return { ...prev, [id]: init };
+    });
+  }, []);
   const loadSchema = useCallback(
     async (id: string) => {
       if (schemas[id]) return schemas[id];
-      const s = await fetchJSON(`/api/v1/levelized/${id}/schema`);
-      setSchemas((prev) => ({ ...prev, [id]: s }));
-      setValues((prev) => {
-        if (prev[id]) return prev;
-        const init: Record<string, any> = Object.fromEntries(s.fields.map((f: Field) => [f.key, f.default ?? 0]));
-        const sel = init[s.selector_key];
-        if (sel && s.presets?.[sel]) Object.assign(init, s.presets[sel]);
-        return { ...prev, [id]: init };
-      });
+      const s = await fetchSchema(id);
+      applySchema(id, s);
       return s;
     },
-    [schemas],
+    [schemas, fetchSchema, applySchema],
   );
 
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
+  // Fetch-on-metric-change: state set only in promise continuations; stale
+  // responses dropped via `cancelled` (F10 restructure).
   useEffect(() => {
-    loadSchema(active).catch(() => {});
+    if (schemas[active]) return;
+    let cancelled = false;
+    fetchSchema(active)
+      .then((s) => {
+        if (!cancelled) applySchema(active, s);
+      })
+      .catch(() => {
+        /* schema load errors surface via preview/run actions */
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- trigger is the active metric only; cached-schema check reads latest state at fetch time
   }, [active]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   useEffect(() => {
     compare.forEach((id) => {
       loadSchema(id).catch(() => {});
@@ -126,7 +129,7 @@ export default function LevelizedPage() {
       const sch = schemas[id];
       if (!vals || !sch) return;
       try {
-        const r = await post(`/api/v1/levelized/${id}/preview`, { values: vals });
+        const r = await postRaw<LevelizedResult>(`/api/v1/levelized/${id}/preview`, { values: vals });
         setPreview((p) => ({ ...p, [id]: r }));
       } catch {
         /* error shown for active metric via runProfessional; preview errors silently ignored for compare */
@@ -154,7 +157,7 @@ export default function LevelizedPage() {
     });
   }, [compare]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional trigger deps; effect reads latest state via closure
 
-  function setVal(id: string, key: string, v: any) {
+  function setVal(id: string, key: string, v: string | number) {
     setValues((prev) => ({ ...prev, [id]: { ...(prev[id] || {}), [key]: v } }));
   }
   function onSelector(id: string, sel: string) {
@@ -171,11 +174,11 @@ export default function LevelizedPage() {
     setOk("");
     setBusy("Running professional calculation…");
     try {
-      const r = await post(`/api/v1/levelized/${active}/calculate`, { values: values[active] });
+      const r = await postRaw<LevelizedResult>(`/api/v1/levelized/${active}/calculate`, { values: values[active] });
       setPreview((p) => ({ ...p, [active]: r }));
       setOk(`${r.display_name}: ${fmt2(r.value)} ${r.unit} — levelized.completed published to the Outbox (feeds Finance/Carbon/Reports).`);
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
     setBusy("");
   }
@@ -185,12 +188,23 @@ export default function LevelizedPage() {
     setOk("");
     setBusy("Saving scenario…");
     try {
-      const body: any = { name: scenarioName, metric_id: active, values: values[active], base_inputs: { technology, capacity_kw: 1000 } };
+      const body: {
+        name: string;
+        metric_id: string;
+        values: Record<string, string | number> | undefined;
+        base_inputs: { technology: string; capacity_kw: number };
+        product_price_usd_per_unit?: number;
+      } = {
+        name: scenarioName,
+        metric_id: active,
+        values: values[active],
+        base_inputs: { technology, capacity_kw: 1000 },
+      };
       if (productPrice !== "") body.product_price_usd_per_unit = parseFloat(productPrice);
-      const r = await post("/api/v1/levelized/save-as-scenario", body);
+      const r = await postRaw<LevelizedSaveResult>("/api/v1/levelized/save-as-scenario", body);
       setOk(`Scenario saved (id ${r.scenario_id}) for ${r.result.display_name}: ${fmt2(r.result.value)} ${r.result.unit}. ${r.finance_integration}`);
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
     setBusy("");
   }
@@ -200,12 +214,12 @@ export default function LevelizedPage() {
     setOk("");
     setBusy("Chaining LCOEx from upstream scenario…");
     try {
-      const r = await post("/api/v1/levelized/lcoex/from-upstream", { scenario_id: upstreamId, values: values["lcoex"] || {} });
+      const r = await postRaw<LevelizedChainResult>("/api/v1/levelized/lcoex/from-upstream", { scenario_id: upstreamId, values: values["lcoex"] || {} });
       setPreview((p) => ({ ...p, lcoex: r }));
       setOk(`LCOEx chained: ${fmt2(r.value)} USD/kWh_ex (${r.chained_from}).`);
       if (active !== "lcoex") setActive("lcoex");
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
     setBusy("");
   }
@@ -226,8 +240,8 @@ export default function LevelizedPage() {
       a.download = `eefa-${active}.${fmt}`;
       a.click();
       URL.revokeObjectURL(a.href);
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
     setBusy("");
   }
@@ -440,7 +454,7 @@ export default function LevelizedPage() {
               {!!r.warnings?.length && (
                 <div className="notice" role="note">
                   ⚠{" "}
-                  {r.warnings.map((w: string, i: number) => (
+                  {r.warnings.map((w, i) => (
                     <div key={i}>{w}</div>
                   ))}
                 </div>
@@ -548,7 +562,7 @@ export default function LevelizedPage() {
                           left: 0,
                           top: 2,
                           bottom: 2,
-                          width: `${Math.max(2, (x.res.lcoex_usd_per_kwh_ex / exMax) * 100)}%`,
+                          width: `${Math.max(2, (Number(x.res.lcoex_usd_per_kwh_ex) / exMax) * 100)}%`,
                           background: "var(--brand)",
                           borderRadius: 4,
                         }}

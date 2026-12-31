@@ -3,14 +3,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ModuleShell, KpiCard, ErrorNotice, OkNotice } from "@/components/ui";
 import { fmtMoney, fmt2 } from "@/lib/techMeta";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, errMsg, getRaw, postRaw } from "@/lib/api";
+import type { CarrierResult, SavingsAggregateResult, SavingsScenarioSaveResult } from "@/lib/types";
 
 type Field = {
   key: string;
   label: string;
   unit: string;
   section: string;
-  default: any;
+  default: string | number;
   min?: number;
   max?: number;
   step?: number;
@@ -29,7 +30,6 @@ type Schema = {
   fields: Field[];
 };
 type CarrierMeta = { carrier_id: string; display_name: string; icon: string; group: string; description: string; unit_canonical: string; standards: string[] };
-type Result = any;
 
 const SECTION_ORDER = ["baseline", "project", "technical", "regulatory", "financial"];
 const SECTION_LABEL: Record<string, string> = {
@@ -39,21 +39,6 @@ const SECTION_LABEL: Record<string, string> = {
   regulatory: "Tariff & Regulatory",
   financial: "Financial",
 };
-
-async function fetchJSON(url: string, init?: RequestInit) {
-  const r = await apiFetch(url, init);
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) {
-    const e: any = (j as any)?.error;
-    throw new Error(
-      e?.message
-        ? `${e.message}${(e.field_errors || []).length ? ` (${(e.field_errors || []).map((f: any) => `${f.loc}: ${f.msg}`).join("; ")})` : ""}`
-        : `Request failed (${r.status})`,
-    );
-  }
-  return j;
-}
-const post = (url: string, body: any) => fetchJSON(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 const HELP_SLUG: Record<string, string> = {
   electricity: "carrier-electricity",
@@ -74,10 +59,10 @@ export default function SavingsPage() {
   const [metas, setMetas] = useState<CarrierMeta[]>([]);
   const [schemas, setSchemas] = useState<Record<string, Schema>>({});
   const [selected, setSelected] = useState<string[]>(["electricity", "water_seawater"]);
-  const [values, setValues] = useState<Record<string, Record<string, any>>>({});
-  const [preview, setPreview] = useState<Record<string, Result>>({});
+  const [values, setValues] = useState<Record<string, Record<string, string | number>>>({});
+  const [preview, setPreview] = useState<Record<string, CarrierResult>>({});
   const [previewErr, setPreviewErr] = useState<Record<string, string>>({});
-  const [agg, setAgg] = useState<any>(null);
+  const [agg, setAgg] = useState<SavingsAggregateResult | null>(null);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState("");
@@ -88,17 +73,17 @@ export default function SavingsPage() {
 
   // Load carrier registry (dynamic enumeration — Addendum A1/A6)
   useEffect(() => {
-    fetchJSON("/api/v1/carriers")
+    getRaw<{ carriers: CarrierMeta[] }>("/api/v1/carriers")
       .then((d) => setMetas(d.carriers))
-      .catch((e) => setErr(String(e.message || e)));
+      .catch((e: unknown) => setErr(errMsg(e)));
   }, []);
 
   const loadSchema = useCallback(
     async (id: string) => {
       if (schemas[id]) return schemas[id];
-      const s = await fetchJSON(`/api/v1/carriers/${id}/schema`);
+      const s = await getRaw<Schema>(`/api/v1/carriers/${id}/schema`);
       setSchemas((prev) => ({ ...prev, [id]: s }));
-      setValues((prev) => (prev[id] ? prev : { ...prev, [id]: Object.fromEntries(s.fields.map((f: Field) => [f.key, f.default ?? 0])) }));
+      setValues((prev) => (prev[id] ? prev : { ...prev, [id]: Object.fromEntries(s.fields.map((f) => [f.key, f.default ?? 0])) }));
       return s;
     },
     [schemas],
@@ -118,14 +103,14 @@ export default function SavingsPage() {
     timer.current = setTimeout(async () => {
       if (!items.length) return;
       setBusy("Live preview…");
-      const next: Record<string, Result> = {},
+      const next: Record<string, CarrierResult> = {},
         errs: Record<string, string> = {};
       await Promise.all(
         items.map(async (it) => {
           try {
-            next[it.carrier_id] = await post(`/api/v1/carriers/${it.carrier_id}/preview`, { values: it.values });
-          } catch (e: any) {
-            errs[it.carrier_id] = String(e.message || e);
+            next[it.carrier_id] = await postRaw<CarrierResult>(`/api/v1/carriers/${it.carrier_id}/preview`, { values: it.values });
+          } catch (e: unknown) {
+            errs[it.carrier_id] = errMsg(e);
           }
         }),
       );
@@ -142,7 +127,7 @@ export default function SavingsPage() {
     setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
     setAgg(null);
   }
-  function setVal(id: string, key: string, v: any) {
+  function setVal(id: string, key: string, v: string | number) {
     setValues((prev) => ({ ...prev, [id]: { ...(prev[id] || {}), [key]: v } }));
     setAgg(null);
   }
@@ -152,13 +137,13 @@ export default function SavingsPage() {
     setOk("");
     setBusy("Running professional calculation…");
     try {
-      const res = await post("/api/v1/savings/aggregate", { items, carbon_price_usd_t: carbonPrice });
+      const res = await postRaw<SavingsAggregateResult>("/api/v1/savings/aggregate", { items, carbon_price_usd_t: carbonPrice });
       setAgg(res);
       setOk(
         `Professional calculation complete for ${res.carriers.length} carrier(s). Year-1 saving ${fmtMoney(res.totals.year1_savings_usd)} USD; PV ${fmtMoney(res.totals.pv_savings_usd)} USD; ${fmt2(res.totals.co2e_avoided_t_per_year)} tCO2e/yr avoided.`,
       );
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
     setBusy("");
   }
@@ -168,12 +153,12 @@ export default function SavingsPage() {
     setOk("");
     setBusy("Saving scenario…");
     try {
-      const res = await post("/api/v1/savings/save-as-scenario", { name: scenarioName, items, carbon_price_usd_t: carbonPrice });
+      const res = await postRaw<SavingsScenarioSaveResult>("/api/v1/savings/save-as-scenario", { name: scenarioName, items, carbon_price_usd_t: carbonPrice });
       setOk(
         `Scenario saved (id ${res.scenario_id}). It now flows into Finance NPV/IRR/DSCR via finance_ready_carrier_savings and into the Carbon module via carbon_coupling.`,
       );
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
     setBusy("");
   }
@@ -194,8 +179,8 @@ export default function SavingsPage() {
       a.download = `eefa-carrier-savings.${fmt}`;
       a.click();
       URL.revokeObjectURL(a.href);
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
     setBusy("");
   }
@@ -210,9 +195,7 @@ export default function SavingsPage() {
 
   const tornado = useMemo(() => {
     const src = agg?.carriers || Object.values(preview);
-    return (src as any[])
-      .map((r: any) => ({ name: r.display_name, swing: Math.abs(r.pv_savings_usd) * 0.2, pv: r.pv_savings_usd }))
-      .sort((a, b) => b.swing - a.swing);
+    return src.map((r) => ({ name: r.display_name, swing: Math.abs(r.pv_savings_usd) * 0.2, pv: r.pv_savings_usd })).sort((a, b) => b.swing - a.swing);
   }, [agg, preview]);
   const tMax = Math.max(1, ...tornado.map((t) => t.swing));
 
@@ -550,7 +533,7 @@ export default function SavingsPage() {
         {!!agg?.warnings?.length && (
           <div className="notice" role="note">
             ⚠ Out-of-range warnings (recorded in the report assumptions appendix):{" "}
-            {agg.warnings.map((w: string, i: number) => (
+            {agg.warnings.map((w, i) => (
               <div key={i}>{w}</div>
             ))}
           </div>

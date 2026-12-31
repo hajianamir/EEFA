@@ -1,7 +1,8 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Chart } from "@/components/Chart";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { ForecastResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmtMoney, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField } from "@/components/ui";
@@ -12,35 +13,50 @@ export default function ForecastPage() {
   const [seriesText, setSeriesText] = useState("8200, 8450, 8100, 8700, 9100, 8950, 9300, 9600, 9450, 9800, 10100, 10300");
   const [periods, setPeriods] = useState(12);
   const [age, setAge] = useState(10);
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<ForecastResult | null>(null);
   const [err, setErr] = useState("");
-  async function run() {
-    setErr("");
-    const series = seriesText
-      .split(/[,\s]+/)
-      .filter(Boolean)
-      .map(Number)
-      .filter((x: number) => isFinite(x));
-    if (series.length < 2) {
-      setErr("Enter at least two numeric observations separated by commas.");
-      return;
-    }
-    try {
-      setR(await postJSON("/api/forecast", { series, periods, age_years: age }));
-    } catch (e: any) {
-      setErr(String(e.message || e));
-    }
+  const series = useMemo(
+    () =>
+      seriesText
+        .split(/[,\s]+/)
+        .filter(Boolean)
+        .map(Number)
+        .filter((x) => isFinite(x)),
+    [seriesText],
+  );
+  const seriesInvalid = series.length < 2;
+  // Fetch-on-inputs-change: error cleared during render when inputs change;
+  // state set only in continuations; stale responses dropped (F10). The
+  // "at least two observations" message is derived state (shown below in
+  // place of the fetch error while the series is invalid).
+  const inputKey = [seriesText, periods, age].join("|");
+  const [prevInputKey, setPrevInputKey] = useState(inputKey);
+  if (prevInputKey !== inputKey) {
+    setPrevInputKey(inputKey);
+    if (err) setErr("");
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
   useEffect(() => {
-    run();
-  }, [seriesText, periods, age]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
-  const data = (r?.forecast || []).map((v: number, i: number) => ({
+    if (seriesInvalid) return;
+    let cancelled = false;
+    postJSON<ForecastResult>("/api/forecast", { series, periods, age_years: age })
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [series, periods, age, seriesInvalid]);
+  const fc = r?.forecast ?? [];
+  const lo80 = r?.lower_80 ?? [];
+  const up80 = r?.upper_80 ?? [];
+  const data = fc.map((v, i) => ({
     period: `+${i + 1}`,
     Forecast: Math.round(v),
-    Lower80: Math.round(r.lower_80[i]),
-    Upper80: Math.round(r.upper_80[i]),
+    Lower80: Math.round(lo80[i] ?? 0),
+    Upper80: Math.round(up80[i] ?? 0),
   }));
   const pm = r?.predictive_maintenance;
   return (
@@ -51,7 +67,7 @@ export default function ForecastPage() {
       purpose={`Holt exponential smoothing for demand/price/generation series relevant to ${tech.label}, with 80% prediction interval, plus a Weibull-hazard predictive-maintenance cost estimate by asset age.`}
       standards={["Holt (1957) ETS", "statsmodels/Prophet are registry extensions"]}
     >
-      <ErrorNotice msg={err} />
+      <ErrorNotice msg={seriesInvalid ? "Enter at least two numeric observations separated by commas." : err} />
       <div className="grid kpis">
         <KpiCard label="Next-period forecast" value={r ? fmtMoney(r.forecast[0]) : "—"} sub={`units of your series (e.g. MWh/month, ${carrier})`} />
         <KpiCard label="Trend per period" value={r ? fmt2(r.trend) : "—"} />
@@ -78,24 +94,24 @@ export default function ForecastPage() {
             data.length
               ? [
                   {
-                    x: data.map((d: any) => d.period),
-                    y: data.map((d: any) => d.Forecast),
+                    x: data.map((d) => d.period),
+                    y: data.map((d) => d.Forecast),
                     type: "scatter",
                     mode: "lines+markers",
                     name: "Forecast",
                     line: { color: "#0b6e4f" },
                   },
                   {
-                    x: data.map((d: any) => d.period),
-                    y: data.map((d: any) => d.Lower80),
+                    x: data.map((d) => d.period),
+                    y: data.map((d) => d.Lower80),
                     type: "scatter",
                     mode: "lines",
                     name: "Lower 80%",
                     line: { color: "#94a3b8", dash: "dash" },
                   },
                   {
-                    x: data.map((d: any) => d.period),
-                    y: data.map((d: any) => d.Upper80),
+                    x: data.map((d) => d.period),
+                    y: data.map((d) => d.Upper80),
                     type: "scatter",
                     mode: "lines",
                     name: "Upper 80%",

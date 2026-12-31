@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { RovResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmtMoney } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField } from "@/components/ui";
@@ -17,7 +18,7 @@ export default function RovPage() {
   const [waitPayoff, setWaitPayoff] = useState(800000);
   const [staticNpv, setStaticNpv] = useState(1200000);
   const [rate, setRate] = useState(0.07);
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<RovResult | null>(null);
   const [err, setErr] = useState("");
 
   function tree() {
@@ -87,18 +88,24 @@ export default function RovPage() {
   async function run() {
     setErr("");
     try {
-      setR(await postJSON("/api/rov", { tree: tree(), discount_rate: rate, static_npv: staticNpv }));
-    } catch (e: any) {
-      setErr(String(e.message || e));
+      setR(await postJSON<RovResult>("/api/rov", { tree: tree(), discount_rate: rate, static_npv: staticNpv }));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
   useEffect(() => {
-    try {
-      postJSON("/api/rov", { tree: tree(), discount_rate: rate, static_npv: staticNpv })
-        .then(setR)
-        .catch((e: any) => setErr(String(e.message || e)));
-    } catch {}
-  }, [preset, good, bad, pGood, expandPayoff, waitPayoff, staticNpv, rate]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional trigger deps; effect reads latest state via closure
+    let cancelled = false;
+    postJSON<RovResult>("/api/rov", { tree: tree(), discount_rate: rate, static_npv: staticNpv })
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [preset, good, bad, pGood, expandPayoff, waitPayoff, staticNpv, rate]); // eslint-disable-line react-hooks/exhaustive-deps -- tree() reads latest closure state; trigger deps listed explicitly
   return (
     <ModuleShell
       title="Real Options Valuation (ENPV)"
@@ -118,7 +125,7 @@ export default function RovPage() {
         <div className="grid inputs">
           <label className="field">
             Managerial option preset
-            <select value={preset} onChange={(e) => setPreset(e.target.value as any)}>
+            <select value={preset} onChange={(e) => setPreset(e.target.value as (typeof PRESETS)[number])}>
               {PRESETS.map((p) => (
                 <option key={p}>{p}</option>
               ))}

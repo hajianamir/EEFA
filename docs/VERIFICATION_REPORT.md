@@ -480,7 +480,7 @@ cashflow NPV 4444961.09, minDSCR 2.1580460687691394, balance check 0.0.
 
 **Final counts:** NOT FIXED **0** · CLAIM FALSE (open) **0** · PARTIALLY FIXED
 remaining **0** (asterisked residuals above are documented limitations, and are
-tracked where actionable: F9/F10 in `docs/DEFECTS.md`). The §2.1 audit claims
+tracked where actionable: F9/F10 in `docs/DEFECTS.md`; both closed in Phase F — see `docs/milestones/phase-f-frontend-hygiene.md`). The §2.1 audit claims
 (repositories/outbox/check_compliance absent; `main.py` sqlite3/X-Role; frontend
 stack; version contradiction) remain CLAIM FALSE against current code — closed,
 no action. The prior agent's "all D1–D33 fixed" claim is superseded by this

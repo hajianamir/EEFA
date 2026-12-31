@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { ProformaResult, ProformaYearRow } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, defaultsFor, fmtMoney } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell } from "@/components/ui";
@@ -11,10 +12,19 @@ export default function ProformaPage() {
   const tech = TECHNOLOGIES[technology];
   const d = useMemo(() => defaultsFor(technology, carrier), [technology, carrier]);
   const [stmt, setStmt] = useState<Stmt>("income");
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<ProformaResult | null>(null);
   const [err, setErr] = useState("");
+  // Refetch on technology/carrier change: error cleared during render on
+  // selection change; state set only in continuations; stale dropped (F10).
+  const selectionKey = `${technology}|${carrier}`;
+  const [prevSelectionKey, setPrevSelectionKey] = useState(selectionKey);
+  if (prevSelectionKey !== selectionKey) {
+    setPrevSelectionKey(selectionKey);
+    if (err) setErr("");
+  }
   useEffect(() => {
-    postJSON("/api/proforma", {
+    let cancelled = false;
+    postJSON<ProformaResult>("/api/proforma", {
       technology,
       capacity_kw: d.capacity_kw,
       electricity_price_usd_mwh: 80,
@@ -24,11 +34,18 @@ export default function ProformaPage() {
       debt_tenor_years: 15,
       tax_rate: 0.25,
     })
-      .then(setR)
-      .catch((e: any) => setErr(String(e.message || e)));
-  }, [technology, carrier]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional selection-trigger deps; reads latest state via closure
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [technology, carrier]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional selection-trigger deps; d derives from technology/carrier (listed)
 
-  const cols: Record<Stmt, { head: string[]; rows: (y: any) => (string | number)[]; caption: string }> = {
+  const cols: Record<Stmt, { head: string[]; rows: (y: ProformaYearRow) => (string | number)[]; caption: string }> = {
     income: {
       caption: `Projected income statement — ${tech.label} (USD)`,
       head: ["Year", "Revenue", "Cash opex", "Depreciation", "EBIT", "Interest", "Tax", "Net income"],
@@ -103,23 +120,21 @@ export default function ProformaPage() {
             </tr>
           </thead>
           <tbody>
-            {(r?.income_statement && stmt === "income" ? r.income_statement : stmt === "cashflow" ? r.cash_flow_statement : r?.balance_sheet || []).map(
-              (y: any, i: number) => (
-                <tr key={i}>
-                  {c.rows(y).map((cell, j) =>
-                    j === 0 ? (
-                      <th key={j} scope="row">
-                        {cell}
-                      </th>
-                    ) : (
-                      <td key={j} className="num">
-                        {cell}
-                      </td>
-                    ),
-                  )}
-                </tr>
-              ),
-            )}
+            {((stmt === "income" ? r?.income_statement : stmt === "cashflow" ? r?.cash_flow_statement : r?.balance_sheet) ?? []).map((y, i) => (
+              <tr key={i}>
+                {c.rows(y).map((cell, j) =>
+                  j === 0 ? (
+                    <th key={j} scope="row">
+                      {cell}
+                    </th>
+                  ) : (
+                    <td key={j} className="num">
+                      {cell}
+                    </td>
+                  ),
+                )}
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

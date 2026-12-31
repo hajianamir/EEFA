@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { McdaResult, PortfolioResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmtMoney, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell } from "@/components/ui";
@@ -15,7 +16,7 @@ export default function DecisionPage() {
     "Alternative B (do nothing)": { Economic: 30, Environmental: 40, Social: 50, Technical: 90 },
   });
   const [weights, setWeights] = useState({ Economic: 0.4, Environmental: 0.25, Social: 0.15, Technical: 0.2 });
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<McdaResult | null>(null);
   const [err, setErr] = useState("");
   const [projects, setProjects] = useState([
     { name: "Selected tech plant", npv: 4200000, capex: 6900000 },
@@ -23,34 +24,62 @@ export default function DecisionPage() {
     { name: "Efficiency retrofit", npv: 650000, capex: 900000 },
   ]);
   const [budget, setBudget] = useState(9000000);
-  const [port, setPort] = useState<any>(null);
+  const [port, setPort] = useState<PortfolioResult | null>(null);
 
-  /* eslint-disable react-hooks/set-state-in-effect -- intentional trigger deps (effect reads latest state via closure); see also set-state-in-effect justification */
-  useEffect(() => {
+  // Adjust the selected-technology Economic score during render when the
+  // technology changes (render-phase adjustment per React docs; F10).
+  const [prevTechnology, setPrevTechnology] = useState(technology);
+  if (prevTechnology !== technology) {
+    setPrevTechnology(technology);
     setScores((s) => ({ ...s, "Selected technology": { ...s["Selected technology"], Economic: technology === "battery_storage" ? 60 : 80 } }));
-  }, [technology]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  }
+  async function fetchMcda() {
+    return postJSON<McdaResult>("/api/mcda", { criteria_scores: scores, weights });
+  }
+  async function fetchPort() {
+    return postJSON<PortfolioResult>("/api/portfolio", {
+      projects: projects.map((p) => ({ name: p.name, npv_usd: p.npv, capex_usd: p.capex })),
+      budget_usd: budget,
+    });
+  }
   async function runMcda() {
     setErr("");
     try {
-      setR(await postJSON("/api/mcda", { criteria_scores: scores, weights }));
-    } catch (e: any) {
-      setErr(String(e.message || e));
+      setR(await fetchMcda());
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
   async function runPort() {
     try {
-      setPort(await postJSON("/api/portfolio", { projects: projects.map((p) => ({ name: p.name, npv_usd: p.npv, capex_usd: p.capex })), budget_usd: budget }));
-    } catch (e: any) {
-      setErr(String(e.message || e));
+      setPort(await fetchPort());
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
+  // Mount-only initial fetch (recalculations are button-triggered above):
+  // state set only in continuations; stale responses dropped (F10).
   useEffect(() => {
-    runMcda();
-    runPort();
+    let cancelled = false;
+    fetchMcda()
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    fetchPort()
+      .then((res) => {
+        if (!cancelled) setPort(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only initial fetch by design; buttons refetch via runMcda/runPort
   }, []);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   const setScore = (alt: string, crit: string, v: number) => setScores((s) => ({ ...s, [alt]: { ...s[alt], [crit]: v } }));
 
   return (
@@ -102,7 +131,7 @@ export default function DecisionPage() {
                         type="number"
                         step="any"
                         min={0}
-                        value={(weights as any)[c]}
+                        value={weights[c as keyof typeof weights]}
                         onChange={(e) => setWeights((w) => ({ ...w, [c]: +e.target.value }))}
                       />
                     </label>
@@ -118,7 +147,7 @@ export default function DecisionPage() {
         </div>
         {r?.ranking && (
           <ol>
-            {r.ranking.map((x: any) => (
+            {r.ranking.map((x) => (
               <li key={x.rank}>
                 <strong>
                   #{x.rank} {x.alternative}

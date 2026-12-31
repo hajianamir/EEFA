@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldError } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { LcoeResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, TECH_LIST, fmt2 } from "@/lib/techMeta";
 import { Chart } from "@/components/Chart";
@@ -71,8 +72,8 @@ export default function LcoePage() {
   const { technology, carrier } = useStore();
   const tech = TECHNOLOGIES[technology];
   const [params, setParams] = useState<Record<string, number>>({});
-  const [result, setResult] = useState<any>(null);
-  const [all, setAll] = useState<any[]>([]);
+  const [result, setResult] = useState<LcoeResult | null>(null);
+  const [all, setAll] = useState<{ tech: string; lcoe: number }[]>([]);
   const [err, setErr] = useState("");
 
   const form = useForm<LcoeForm>({
@@ -91,7 +92,7 @@ export default function LcoePage() {
   }, [technology]);
 
   const payload = useMemo(() => {
-    const p: any = { technology, discount_rate: discount, carbon_price_t: carbonPrice, capex_kw: capex, cf };
+    const p: Record<string, number | string> = { technology, discount_rate: discount, carbon_price_t: carbonPrice, capex_kw: capex, cf };
     tech.fields.forEach((f) => {
       if (f.mapped) p[f.mapped] = params[f.key];
       if (f.key === "degradation") p.degradation = params[f.key];
@@ -103,22 +104,22 @@ export default function LcoePage() {
 
   async function run() {
     if (!form.formState.isValid) {
-      const first = Object.values(form.formState.errors)[0] as any;
+      const first = Object.values(form.formState.errors)[0] as FieldError | undefined;
       setErr(first?.message ? `Please fix the form: ${first.message}` : "Please fix the highlighted fields.");
       return;
     }
     setErr("");
     try {
-      setResult(await postJSON("/api/lcoe", payload));
+      setResult(await postJSON<LcoeResult>("/api/lcoe", payload));
       const rows = await Promise.all(
         TECH_LIST.map(async (t) => {
-          const r = await postJSON("/api/lcoe", { technology: t.key, discount_rate: discount, carbon_price_t: carbonPrice }).catch(() => null);
-          return { tech: t.label.replace(/^Wind — /, ""), lcoe: r ? r.lcoe_usd_mwh : 0 };
+          const r = await postJSON<LcoeResult>("/api/lcoe", { technology: t.key, discount_rate: discount, carbon_price_t: carbonPrice }).catch(() => null);
+          return { tech: t.label.replace(/^Wind — /, ""), lcoe: r?.lcoe_usd_mwh ?? 0 };
         }),
       );
       setAll(rows.sort((a, b) => a.lcoe - b.lcoe));
-    } catch (e: any) {
-      setErr(String(e.message || e));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
   useEffect(() => {

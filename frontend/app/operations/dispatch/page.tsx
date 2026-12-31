@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Chart } from "@/components/Chart";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { DispatchResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmtMoney, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField } from "@/components/ui";
@@ -15,32 +16,38 @@ export default function DispatchPage() {
   const [storageMw, setStorageMw] = useState(50);
   const [rte, setRte] = useState(0.88);
   const [dsm, setDsm] = useState(0.1);
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<DispatchResult | null>(null);
   const [err, setErr] = useState("");
-  async function run() {
-    setErr("");
-    try {
-      setR(
-        await postJSON("/api/dispatch", {
-          technology,
-          capacity_mw: capMw,
-          demand_mw: demand,
-          storage_mwh: storageMwh,
-          storage_power_mw: storageMw,
-          round_trip_efficiency: rte,
-          dsm_shiftable_pct: dsm,
-        }),
-      );
-    } catch (e: any) {
-      setErr(String(e.message || e));
-    }
+  // Fetch-on-inputs-change: error cleared during render when inputs change;
+  // state set only in continuations; stale responses dropped (F10).
+  const inputKey = [technology, capMw, demand, storageMwh, storageMw, rte, dsm].join("|");
+  const [prevInputKey, setPrevInputKey] = useState(inputKey);
+  if (prevInputKey !== inputKey) {
+    setPrevInputKey(inputKey);
+    if (err) setErr("");
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
   useEffect(() => {
-    run();
+    let cancelled = false;
+    postJSON<DispatchResult>("/api/dispatch", {
+      technology,
+      capacity_mw: capMw,
+      demand_mw: demand,
+      storage_mwh: storageMwh,
+      storage_power_mw: storageMw,
+      round_trip_efficiency: rte,
+      dsm_shiftable_pct: dsm,
+    })
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [technology, capMw, demand, storageMwh, storageMw, rte, dsm]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
-  const sample = (r?.sample_48h || []).map((h: any) => ({
+  const sample = (r?.sample_48h || []).map((h) => ({
     hour: h.hour,
     Generation: +Number(h.generation_mw).toFixed(1),
     Demand: +Number(h.demand_mw).toFixed(1),
@@ -93,24 +100,24 @@ export default function DispatchPage() {
             sample.length
               ? [
                   {
-                    x: sample.map((s: any) => s.hour),
-                    y: sample.map((s: any) => s.Generation),
+                    x: sample.map((s) => s.hour),
+                    y: sample.map((s) => s.Generation),
                     type: "scatter",
                     mode: "lines",
                     name: "Generation",
                     line: { color: "#0b6e4f" },
                   },
                   {
-                    x: sample.map((s: any) => s.hour),
-                    y: sample.map((s: any) => s.Demand),
+                    x: sample.map((s) => s.hour),
+                    y: sample.map((s) => s.Demand),
                     type: "scatter",
                     mode: "lines",
                     name: "Demand",
                     line: { color: "#b42318" },
                   },
                   {
-                    x: sample.map((s: any) => s.hour),
-                    y: sample.map((s: any) => s.Storage),
+                    x: sample.map((s) => s.hour),
+                    y: sample.map((s) => s.Storage),
                     type: "scatter",
                     mode: "lines",
                     name: "Storage",

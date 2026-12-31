@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { Chart } from "@/components/Chart";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { CashflowIndicators, CashflowInput, CashflowResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { CARRIERS, TECHNOLOGIES, defaultsFor, fmtMoney, fmtPct, fmtX, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField, TechParamFields } from "@/components/ui";
@@ -32,13 +33,16 @@ function financeDefaults(d: { capacity_kw: number; price_value: number; capex_us
   };
 }
 
+type FinanceForm = ReturnType<typeof financeDefaults>;
+type NumericFinanceKey = { [K in keyof FinanceForm]: FinanceForm[K] extends number ? K : never }[keyof FinanceForm];
+
 export default function FinancePage() {
   const { technology, carrier } = useStore();
   const tech = TECHNOLOGIES[technology];
   const d = useMemo(() => defaultsFor(technology, carrier), [technology, carrier]);
-  const [f, setF] = useState<any>(() => financeDefaults(d));
+  const [f, setF] = useState<FinanceForm>(() => financeDefaults(d));
   const [params, setParams] = useState<Record<string, number>>(() => Object.fromEntries(tech.fields.map((x) => [x.key, x.def])));
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<CashflowResult | null>(null);
   const [err, setErr] = useState("");
 
   // Reset form state when technology/carrier selection changes (render-phase
@@ -52,11 +56,11 @@ export default function FinancePage() {
   const [prevCarrier, setPrevCarrier] = useState(carrier);
   if (carrier !== prevCarrier) {
     setPrevCarrier(carrier);
-    setF((s: any) => ({ ...s, price: CARRIERS[carrier].defaultPrice }));
+    setF((s: FinanceForm) => ({ ...s, price: CARRIERS[carrier].defaultPrice }));
   }
 
   const inputs = useMemo(() => {
-    const inp: any = {
+    const inp: CashflowInput = {
       technology,
       capacity_kw: f.capacity_kw,
       capacity_factor: f.cf,
@@ -89,23 +93,36 @@ export default function FinancePage() {
     return inp;
   }, [f, technology, carrier, params]); // eslint-disable-line react-hooks/exhaustive-deps -- intentional deps; tech derives from technology (already listed)
 
-  async function run() {
-    setErr("");
-    try {
-      setR(await postJSON("/api/cashflow", inputs));
-    } catch (e: any) {
-      setErr(String(e.message || e));
-    }
+  // Clear the previous error during render when inputs change (render-phase
+  // adjustment, React docs pattern) — replaces the synchronous setErr("")
+  // that run() performed inside the fetch effect (F10 restructure).
+  const [prevInputs, setPrevInputs] = useState(inputs);
+  if (prevInputs !== inputs) {
+    setPrevInputs(inputs);
+    if (err) setErr("");
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
-  useEffect(() => {
-    if (f.capacity_kw) run();
-  }, [inputs]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
 
-  const ind = r?.indicators || {};
-  const chart = (r?.years || []).slice(0, 30).map((y: any) => ({ year: y.year, DSCR: y.dscr, CFADS_k: Math.round(y.cfads / 1000) }));
-  const set = (k: string) => (v: number) => setF((s: any) => ({ ...s, [k]: v }));
+  // Fetch-on-inputs-change: state is set only in promise continuations
+  // (never synchronously in the effect); `cancelled` drops stale responses
+  // so the last-requested inputs always win (F10 restructure).
+  useEffect(() => {
+    if (!inputs.capacity_kw) return;
+    let cancelled = false;
+    postJSON<CashflowResult>("/api/cashflow", inputs)
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [inputs]);
+
+  const ind = (r?.indicators ?? {}) as CashflowIndicators;
+  const chart = (r?.years || []).slice(0, 30).map((y) => ({ year: y.year, DSCR: y.dscr, CFADS_k: Math.round(y.cfads / 1000) }));
+  const set = (k: NumericFinanceKey) => (v: number) => setF((s) => ({ ...s, [k]: v }) as FinanceForm);
 
   return (
     <ModuleShell
@@ -120,8 +137,8 @@ export default function FinancePage() {
         <KpiCard
           label="NPV (USD)"
           value={fmtMoney(ind.npv_usd)}
-          tone={ind.npv_usd >= 0 ? "pos" : "neg"}
-          sub={ind.npv_usd >= 0 ? "Creates value (NPV>0)" : "Destroys value (NPV<0)"}
+          tone={Number(ind.npv_usd) >= 0 ? "pos" : "neg"}
+          sub={Number(ind.npv_usd) >= 0 ? "Creates value (NPV>0)" : "Destroys value (NPV<0)"}
         />
         <KpiCard label="Project IRR" value={fmtPct(ind.irr)} sub={`vs hurdle ${fmtPct(f.discount)}`} />
         <KpiCard label="Equity IRR" value={fmtPct(ind.equity_irr)} />
@@ -160,7 +177,7 @@ export default function FinancePage() {
           <NumField label="Debt tenor" unit="years" value={f.tenor ?? 15} onChange={set("tenor")} />
           <label className="field">
             Depreciation method
-            <select value={f.dep_method || "linear"} onChange={(e) => setF((s: any) => ({ ...s, dep_method: e.target.value }))}>
+            <select value={f.dep_method || "linear"} onChange={(e) => setF((s: FinanceForm) => ({ ...s, dep_method: e.target.value }))}>
               <option value="linear">Linear (straight-line)</option>
               <option value="declining">Declining balance</option>
             </select>
@@ -170,7 +187,7 @@ export default function FinancePage() {
           <NumField label="Production credit (PTC, first 10 yrs)" unit="USD/MWh" value={f.ptc ?? 0} onChange={set("ptc")} />
           <label className="field">
             Debt structure
-            <select value={String(!!f.sculpted)} onChange={(e) => setF((s: any) => ({ ...s, sculpted: e.target.value === "true" }))}>
+            <select value={String(!!f.sculpted)} onChange={(e) => setF((s: FinanceForm) => ({ ...s, sculpted: e.target.value === "true" }))}>
               <option value="false">Annuity (equal debt service)</option>
               <option value="true">Sculpted to target DSCR</option>
             </select>
@@ -202,7 +219,7 @@ export default function FinancePage() {
           <h3 style={{ marginTop: 0 }}>CFADS (kUSD) by year</h3>
           <Chart
             ariaLabel="Bar chart of cash flow available for debt service (CFADS) by year, in thousands of USD. Exact values are in the debt schedule table."
-            data={[{ x: chart.map((c: any) => c.year), y: chart.map((c: any) => c.CFADS_k), type: "bar", name: "CFADS kUSD", marker: { color: "#0b6e4f" } }]}
+            data={[{ x: chart.map((c) => c.year), y: chart.map((c) => c.CFADS_k), type: "bar", name: "CFADS kUSD", marker: { color: "#0b6e4f" } }]}
             layout={{ xaxis: { title: "Year" }, yaxis: { title: "CFADS (kUSD)" } }}
             height={240}
           />
@@ -211,9 +228,7 @@ export default function FinancePage() {
           <h3 style={{ marginTop: 0 }}>DSCR profile</h3>
           <Chart
             ariaLabel="Line chart of annual DSCR with a dashed 1.20x bankability threshold. Values below 1.20 are flagged in the table."
-            data={[
-              { x: chart.map((c: any) => c.year), y: chart.map((c: any) => c.DSCR), type: "scatter", mode: "lines", name: "DSCR", line: { color: "#b42318" } },
-            ]}
+            data={[{ x: chart.map((c) => c.year), y: chart.map((c) => c.DSCR), type: "scatter", mode: "lines", name: "DSCR", line: { color: "#b42318" } }]}
             layout={{
               xaxis: { title: "Year" },
               yaxis: { title: "DSCR (x)", rangemode: "tozero" },
@@ -249,7 +264,7 @@ export default function FinancePage() {
             </tr>
           </thead>
           <tbody>
-            {(r?.years || []).slice(0, 30).map((y: any) => (
+            {(r?.years || []).slice(0, 30).map((y) => (
               <tr key={y.year}>
                 <th scope="row">{y.year}</th>
                 <td className="num">{fmtMoney(y.cfads)}</td>

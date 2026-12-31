@@ -1,21 +1,22 @@
 "use client";
 import { useEffect, useState } from "react";
-import { getJSON } from "@/lib/api";
+import { errMsg, getJSON } from "@/lib/api";
+import type { AssumptionsResult, ModulesResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { ErrorNotice, ModuleShell } from "@/components/ui";
 
 export default function AssumptionsPage() {
   const { technology } = useStore();
-  const [assump, setAssump] = useState<any>(null);
-  const [mods, setMods] = useState<any>(null);
+  const [assump, setAssump] = useState<AssumptionsResult | null>(null);
+  const [mods, setMods] = useState<ModulesResult | null>(null);
   const [err, setErr] = useState("");
   useEffect(() => {
-    Promise.all([getJSON("/api/assumptions"), getJSON("/api/modules")])
+    Promise.all([getJSON<AssumptionsResult>("/api/assumptions"), getJSON<ModulesResult>("/api/modules")])
       .then(([a, m]) => {
         setAssump(a);
         setMods(m);
       })
-      .catch((e: any) => setErr(String(e.message || e)));
+      .catch((e: unknown) => setErr(errMsg(e)));
   }, []);
   return (
     <ModuleShell
@@ -46,7 +47,7 @@ export default function AssumptionsPage() {
           </thead>
           <tbody>
             {assump &&
-              Object.entries<any>(assump.technologies).map(([k, v]) => (
+              Object.entries(assump.technologies).map(([k, v]) => (
                 <tr key={k} style={k === technology ? { background: "var(--bg)", fontWeight: 600 } : undefined}>
                   <th scope="row">
                     {v.name}
@@ -74,7 +75,7 @@ export default function AssumptionsPage() {
             </tr>
           </thead>
           <tbody>
-            {mods?.modules.map((m: any) => (
+            {mods?.modules.map((m) => (
               <tr key={m.package}>
                 <th scope="row">
                   {m.title} ({m.section})

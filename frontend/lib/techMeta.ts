@@ -667,7 +667,7 @@ export function defaultsFor(techKey: string, carrier: CarrierKey) {
     params,
   };
 }
-export const fmtMoney = (v: any) => (typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : "—");
-export const fmtPct = (v: any) => (typeof v === "number" && isFinite(v) ? `${(v * 100).toFixed(1)}%` : "—");
-export const fmtX = (v: any) => (typeof v === "number" && isFinite(v) ? `${v.toFixed(2)}x` : "—");
-export const fmt2 = (v: any) => (typeof v === "number" && isFinite(v) ? v.toFixed(2) : "—");
+export const fmtMoney = (v: unknown) => (typeof v === "number" && isFinite(v) ? v.toLocaleString("en-US", { maximumFractionDigits: 0 }) : "—");
+export const fmtPct = (v: unknown) => (typeof v === "number" && isFinite(v) ? `${(v * 100).toFixed(1)}%` : "—");
+export const fmtX = (v: unknown) => (typeof v === "number" && isFinite(v) ? `${v.toFixed(2)}x` : "—");
+export const fmt2 = (v: unknown) => (typeof v === "number" && isFinite(v) ? v.toFixed(2) : "—");

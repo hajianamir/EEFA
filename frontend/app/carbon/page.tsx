@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { CarbonResult, CbdcResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, fmtMoney } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField } from "@/components/ui";
@@ -36,10 +37,10 @@ export default function CarbonPage() {
   const [uncertainty, setUncertainty] = useState(10);
   const [buffer, setBuffer] = useState(5);
   const [price, setPrice] = useState(25);
-  const [r, setR] = useState<any>(null);
+  const [r, setR] = useState<CarbonResult | null>(null);
   const [err, setErr] = useState("");
   const [mrvDone, setMrvDone] = useState<string[]>(["monitoring_plan", "monitoring"]);
-  const [cbdc, setCbdc] = useState<any>(null);
+  const [cbdc, setCbdc] = useState<CbdcResult | null>(null);
   const [cbdcBalance, setCbdcBalance] = useState(5000000);
 
   const payload = useMemo(
@@ -57,27 +58,37 @@ export default function CarbonPage() {
     [gen, efLabel, projEf, method, removalType, direct, additional, uncertainty, buffer],
   );
 
-  async function run() {
-    setErr("");
-    try {
-      setR(await postJSON("/api/carbon", payload));
-    } catch (e: any) {
-      setR(null);
-      setErr(String(e.message || e));
-    }
+  // Fetch-on-payload-change: error cleared during render when the payload
+  // changes; state set only in promise continuations; on error the previous
+  // result is cleared (previous behaviour); stale responses dropped (F10).
+  const [prevPayload, setPrevPayload] = useState(payload);
+  if (prevPayload !== payload) {
+    setPrevPayload(payload);
+    if (err) setErr("");
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
   useEffect(() => {
-    run();
+    let cancelled = false;
+    postJSON<CarbonResult>("/api/carbon", payload)
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) {
+          setR(null);
+          setErr(errMsg(e));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [payload]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   async function settle() {
     if (!r) return;
     setErr("");
     try {
-      setCbdc(await postJSON("/api/cbdc-settlement", { credits_t: r.net_credits_tco2e, price_usd_t: price, buyer_cbdc_balance: cbdcBalance }));
-    } catch (e: any) {
-      setErr(String(e.message || e));
+      setCbdc(await postJSON<CbdcResult>("/api/cbdc-settlement", { credits_t: r.net_credits_tco2e, price_usd_t: price, buyer_cbdc_balance: cbdcBalance }));
+    } catch (e: unknown) {
+      setErr(errMsg(e));
     }
   }
   const mrv = ["monitoring_plan", "monitoring", "reporting", "verification", "issuance", "cbdc_settlement"];
@@ -101,7 +112,7 @@ export default function CarbonPage() {
           tone={r ? "pos" : "neg"}
           sub={r?.ccp_approved ? "CCP-approved methodology" : ""}
         />
-        <KpiCard label="Carbon revenue (USD/yr)" value={r ? fmtMoney(r.net_credits_tco2e * price) : "—"} tone="pos" sub={`at ${price} USD/t`} />
+        <KpiCard label="Carbon revenue (USD/yr)" value={r ? fmtMoney(Number(r.net_credits_tco2e) * price) : "—"} tone="pos" sub={`at ${price} USD/t`} />
         <KpiCard label="CBDC settlement" value={cbdc ? cbdc.status : "not run"} sub={cbdc ? `${fmtMoney(cbdc.total_cbdc_usd)} USD atomic DvP` : ""} />
       </div>
       <div className="card" style={{ marginTop: 12 }}>
@@ -217,7 +228,7 @@ export default function CarbonPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {cbdc.ledger.map((l: any, i: number) => (
+                  {cbdc.ledger.map((l, i) => (
                     <tr key={i}>
                       <th scope="row">{i + 1}</th>
                       <td className="num">{l.hash}</td>

@@ -220,3 +220,27 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
   vestigial header params removed; technology required on levelized payloads).
   F9/F10 remain open Low (user-deferred).
 - Commit `6ecb804` (Phase E re-audit + enforcement tests); gate 29/29 local; CI evidence recorded in `docs/milestones/phase-e-verification.md`.
+
+## Phase F — 2026-12-30 (frontend typing + effects hygiene, F9/F10 closure)
+
+- **F9 closed:** eliminated all 143 explicit `any` annotations (25 files).
+  Typed API boundary: `frontend/lib/types.ts` response interfaces mirroring
+  backend JSON, generic `postJSON<T>`/`getJSON<T>`/`postRaw<T>`/`getRaw<T>`
+  in `lib/api.ts`, `errMsg()` narrowing for `catch (e: unknown)` blocks;
+  duplicated local fetch helpers in the levelized/savings pages migrated to
+  the shared typed helpers. `@typescript-eslint/no-explicit-any` raised
+  warn→error in `eslint.config.mjs` — `eslint .` clean, `tsc --strict`
+  0 errors, vitest 7 passed, production build green.
+- **F10 closed:** restructured all 18 `react-hooks/set-state-in-effect` sites
+  in 13 files — render-phase state adjustments (React docs pattern) replace
+  effect-driven resets; fetch-on-input effects set state only in promise
+  continuations with cancellation guards (stale responses dropped, so the
+  last-requested inputs always win); the forecast page's series-validation
+  message is derived state; the climate page's dead, result-discarding
+  `/api/portfolio` probe call was removed. Zero set-state-in-effect disable
+  directives remain; remaining exhaustive-deps suppressions are precise
+  trigger-only justifications.
+- Behaviour preserved throughout (plus two latent fixes surfaced by typing:
+  proforma page crash when the cash-flow tab was opened before first fetch
+  resolved; stale-response races on rapidly edited inputs). Playwright/axe
+  coverage runs in CI as before.

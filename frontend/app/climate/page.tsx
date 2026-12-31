@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
-import { postJSON } from "@/lib/api";
+import { errMsg, postJSON } from "@/lib/api";
+import type { ClimateResult } from "@/lib/types";
 import { useStore } from "@/lib/store";
 import { TECHNOLOGIES, defaultsFor, fmtMoney, fmt2 } from "@/lib/techMeta";
 import { ErrorNotice, KpiCard, ModuleShell, NumField } from "@/components/ui";
@@ -11,41 +12,50 @@ export default function ClimatePage() {
   const tech = TECHNOLOGIES[technology];
   const d = useMemo(() => defaultsFor(technology, carrier), [technology, carrier]);
   const [ssp, setSsp] = useState("SSP2-4.5");
-  const [gen, setGen] = useState(15000);
-  const [opex, setOpex] = useState(250000);
+  const [gen, setGen] = useState(() => Math.round(d.capacity_kw * d.capacity_factor * 8.76));
+  const [opex, setOpex] = useState(() => Math.round(d.capacity_kw * d.fixed_om_usd_kw_yr));
   const [adaptCost, setAdaptCost] = useState(500000);
   const [adaptRed, setAdaptRed] = useState(50);
-  const [r, setR] = useState<any>(null);
-  const [, setSens] = useState<any>(null);
+  const [r, setR] = useState<ClimateResult | null>(null);
   const [err, setErr] = useState("");
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- intentional trigger deps (effect reads latest state via closure); see also set-state-in-effect justification */
-  useEffect(() => {
+  // Reset tech-derived fields during render when technology/carrier changes
+  // (render-phase adjustment per React docs; F10 restructure).
+  const techKey = `${technology}|${carrier}`;
+  const [prevTechKey, setPrevTechKey] = useState(techKey);
+  if (prevTechKey !== techKey) {
+    setPrevTechKey(techKey);
     setGen(Math.round(d.capacity_kw * d.capacity_factor * 8.76));
     setOpex(Math.round(d.capacity_kw * d.fixed_om_usd_kw_yr));
-  }, [technology, carrier]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
-  async function run() {
-    setErr("");
-    try {
-      setR(
-        await postJSON("/api/climate", {
-          scenario: ssp,
-          annual_generation_mwh: gen,
-          annual_opex: opex,
-          adaptation_cost: adaptCost,
-          adaptation_loss_reduction_pct: adaptRed,
-        }),
-      );
-      setSens(await postJSON("/api/portfolio", { projects: [], budget_usd: 1 }).catch(() => null));
-    } catch (e: any) {
-      setErr(String(e.message || e));
-    }
   }
-  /* eslint-disable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps -- fetch-on-trigger effect: run() is re-created each render and reads latest state via closure; synchronous err/busy reset before fetch is intentional (bounded trigger deps) */
+  // Fetch-on-inputs-change: error cleared during render when inputs change;
+  // state set only in promise continuations; stale responses dropped (F10).
+  // (The discarded `/api/portfolio` probe call that previously lived here was
+  // dead code — its result was never rendered — and is removed.)
+  const inputKey = [ssp, gen, opex, adaptCost, adaptRed].join("|");
+  const [prevInputKey, setPrevInputKey] = useState(inputKey);
+  if (prevInputKey !== inputKey) {
+    setPrevInputKey(inputKey);
+    if (err) setErr("");
+  }
   useEffect(() => {
-    run();
+    let cancelled = false;
+    postJSON<ClimateResult>("/api/climate", {
+      scenario: ssp,
+      annual_generation_mwh: gen,
+      annual_opex: opex,
+      adaptation_cost: adaptCost,
+      adaptation_loss_reduction_pct: adaptRed,
+    })
+      .then((res) => {
+        if (!cancelled) setR(res);
+      })
+      .catch((e: unknown) => {
+        if (!cancelled) setErr(errMsg(e));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [ssp, gen, opex, adaptCost, adaptRed]);
-  /* eslint-enable react-hooks/set-state-in-effect, react-hooks/exhaustive-deps */
   const [esc, setEsc] = useState(15);
   const [delay, setDelay] = useState(6);
   const [revLoss, setRevLoss] = useState(120000);
@@ -66,8 +76,8 @@ export default function ClimatePage() {
         <KpiCard
           label="Adaptation benefit PV (USD)"
           value={r ? fmtMoney(r.adaptation_benefit_pv_usd) : "—"}
-          tone={r && r.adaptation_benefit_pv_usd > 0 ? "pos" : "neg"}
-          sub={r && r.adaptation_benefit_pv_usd > 0 ? "Adaptation pays back" : "Adaptation does not pay at these inputs"}
+          tone={r && Number(r.adaptation_benefit_pv_usd) > 0 ? "pos" : "neg"}
+          sub={r && Number(r.adaptation_benefit_pv_usd) > 0 ? "Adaptation pays back" : "Adaptation does not pay at these inputs"}
         />
         <KpiCard
           label="Annual generation loss"
