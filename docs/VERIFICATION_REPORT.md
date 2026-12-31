@@ -446,7 +446,8 @@ pre-fix → 15 passed post-fix), full suite **243 passed**, coverage gate PASS o
 all 10 buckets (finance 91.5/77.4, valuation 94.1/84.4, risk 90.5/79.1, carbon
 95.7/81.8, carriers 95.6/88.8, levelized 97.0/88.3, savings 100/100, core
 99.2/91.4, routers 98.5/95.8, main 96.9/83.3), compliance gate **29/29**, CI runs
-53024794056 / 53025966329 / 53034893159 both jobs GREEN. Golden values unchanged:
+53024794056 / 53025966329 / 53034893159 both jobs GREEN, plus Phase E tree
+run 53036453171 (`b791bef`) both jobs GREEN. Golden values unchanged:
 cashflow NPV 4444961.09, minDSCR 2.1580460687691394, balance check 0.0.
 
 | Item | Audit verdict | Phase E disposition | Evidence |

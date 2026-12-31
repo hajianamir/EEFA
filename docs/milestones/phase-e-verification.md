@@ -56,4 +56,7 @@ Final dispositions are tabulated in `docs/VERIFICATION_REPORT.md`
 - CI (pre-Phase-E commits, same tree semantics): runs 53024794056,
   53025966329, 53034893159 — both jobs GREEN (ubuntu verify incl.
   PostgreSQL 16 + Playwright/axe; Windows `start.bat` smoke).
+- CI on the Phase E tree itself (`b791bef`): run **53036453171** —
+  both jobs GREEN (ubuntu verify incl. PostgreSQL 16 + Playwright/axe;
+  Windows `start.bat` smoke).
 - Compliance gate: **29/29 PASS** (D33 cleared with `docs/BLOCKERS.md`).
