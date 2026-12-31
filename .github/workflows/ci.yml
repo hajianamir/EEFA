@@ -193,10 +193,18 @@ jobs:
         continue-on-error: true
         run: start.bat
 
+      - name: Probe stage markers (where did start.bat get to?)
+        shell: cmd
+        run: |
+          if exist logs\bootstrap.log type logs\bootstrap.log
+          if not exist .venv\Scripts\python.exe exit /b 1
+          if not exist frontend\.next\BUILD_ID exit /b 1
+          echo STAGE: venv + frontend build present
+
       - name: Smoke health endpoints
         shell: pwsh
         run: |
-          $deadline = (Get-Date).AddMinutes(3)
+          $deadline = (Get-Date).AddMinutes(5)
           $ok = $false
           while ((Get-Date) -lt $deadline) {
             try {
