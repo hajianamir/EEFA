@@ -282,6 +282,10 @@ thead th {
   border: 1px solid var(--border);
   border-radius: 10px;
 }
+.tablewrap:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
+}
 progress {
   width: 100%;
   height: 18px;
@@ -323,6 +327,10 @@ summary {
   overflow-x: auto;
   white-space: nowrap;
   font-size: 13px;
+}
+.formula:focus-visible {
+  outline: 3px solid var(--ring);
+  outline-offset: 2px;
 }
 .notice {
   border: 1px solid var(--border);

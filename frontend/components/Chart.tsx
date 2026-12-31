@@ -31,7 +31,7 @@ export function Chart({ data, layout = {}, ariaLabel, height = 260, className }:
           hovermode: "closest",
           ...layout,
         }}
-        config={{ displaylogo: false, responsive: true, scrollZoom: false }}
+        config={{ displaylogo: false, responsive: true, scrollZoom: false, staticPlot: true }}
         useResizeHandler
         style={{ width: "100%" }}
       />

@@ -108,7 +108,7 @@ export default function ForecastPage() {
           height={260}
           className="mt-3"
         />
-        <p className="formula" style={{ marginTop: 8 }}>
+        <p className="formula" tabIndex={0} style={{ marginTop: 8 }}>
           Level/Trend Holt updates (α, β) · Forecast_h = level + h·trend · Hazard h(t) = (k/λ)(t/λ)^(k−1)
         </p>
       </div>

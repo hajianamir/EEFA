@@ -171,7 +171,7 @@ export function TechParamFields({
 
 export function ResultTable({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
   return (
-    <div className="tablewrap" style={{ marginTop: 12 }}>
+    <div className="tablewrap" style={{ marginTop: 12 }} tabIndex={0} role="region" aria-label={caption}>
       <table>
         <caption>{caption}</caption>
         <thead>

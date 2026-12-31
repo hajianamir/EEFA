@@ -345,7 +345,7 @@ export default function SavingsPage() {
                 <summary>
                   <strong>Carrier-specific detail</strong> (SEC/brine, pumping head, leakage, boil-off, COP…)
                 </summary>
-                <pre className="formula" style={{ whiteSpace: "pre-wrap" }}>
+                <pre className="formula" tabIndex={0} style={{ whiteSpace: "pre-wrap" }}>
                   {JSON.stringify(r.extras, null, 1)}
                 </pre>
               </details>
@@ -354,7 +354,7 @@ export default function SavingsPage() {
               <summary>
                 <strong>Calculation trace</strong> — formulas &amp; parameter citations
               </summary>
-              <pre className="formula" style={{ whiteSpace: "pre-wrap" }}>
+              <pre className="formula" tabIndex={0} style={{ whiteSpace: "pre-wrap" }}>
                 {JSON.stringify({ formulas: r.trace?.formulas, citations: r.citations }, null, 1)}
               </pre>
             </details>

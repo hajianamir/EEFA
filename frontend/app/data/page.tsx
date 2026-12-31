@@ -73,13 +73,13 @@ export default function DataPage() {
         <div className="card" style={{ marginTop: 12 }}>
           <h3 style={{ marginTop: 0 }}>Connector endpoints</h3>
           <p className="hint">NASA POWER (irradiation, wind, temperature):</p>
-          <p className="formula">
+          <p className="formula" tabIndex={0}>
             <a href={r.connectors.nasa_power} target="_blank" rel="noreferrer">
               {r.connectors.nasa_power}
             </a>
           </p>
           <p className="hint">PVGIS PV calculator (yield estimate for PV sites):</p>
-          <p className="formula">
+          <p className="formula" tabIndex={0}>
             <a href={r.connectors.pvgis} target="_blank" rel="noreferrer">
               {r.connectors.pvgis}
             </a>

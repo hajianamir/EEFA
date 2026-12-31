@@ -171,7 +171,7 @@ export default function CarbonPage() {
           />
           <NumField label="Carbon price" unit="USD/tCO₂e" value={price} onChange={setPrice} />
         </div>
-        <p className="formula" style={{ marginTop: 10 }}>
+        <p className="formula" tabIndex={0} style={{ marginTop: 10 }}>
           Net credits = [Gen·(EF_base − EF_proj) − Leakage] · (1 − uncertainty%) · (1 − buffer%)
         </p>
       </div>

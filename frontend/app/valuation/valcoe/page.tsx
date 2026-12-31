@@ -100,7 +100,7 @@ export default function ValcoePage() {
           />
           <NumField label="Discount rate" unit="/yr" value={f.discount} onChange={set("discount")} />
         </div>
-        <p className="formula" style={{ marginTop: 10 }}>
+        <p className="formula" tabIndex={0} style={{ marginTop: 10 }}>
           VALCOE_x = LCOE_x + (E_sys − E_x) + (C_sys − C_x) + (F_sys − F_x)
         </p>
       </div>

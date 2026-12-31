@@ -53,7 +53,7 @@ export default function HelpArticlePage() {
 
       <h2>Calculation methodology — all formulas</h2>
       {a.formulas.map((f, i) => (
-        <p key={i} className="formula">
+        <p key={i} className="formula" tabIndex={0}>
           {f}
         </p>
       ))}

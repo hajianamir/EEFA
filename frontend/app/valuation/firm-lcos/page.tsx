@@ -113,7 +113,7 @@ export default function FirmPage() {
           <NumField label="Charging price" unit="USD/MWh" value={lcosIn.charge_price} onChange={sl("charge_price")} />
           <NumField label="Life" unit="years" value={lcosIn.life} onChange={sl("life")} />
         </div>
-        <p className="formula" style={{ marginTop: 10 }}>
+        <p className="formula" tabIndex={0} style={{ marginTop: 10 }}>
           LCOS = [CRF·CAPEX_kWh + FOM] ÷ (cycles·DoD/1000) + P_charge/η_rt + VOM
         </p>
       </div>

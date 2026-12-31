@@ -82,7 +82,7 @@ export default function EnvPage() {
           />
         </div>
         <TechParamFields fields={tech.fields} values={params} onChange={(k, v) => setParams((p) => ({ ...p, [k]: v }))} />
-        <p className="formula" style={{ marginTop: 10 }}>
+        <p className="formula" tabIndex={0} style={{ marginTop: 10 }}>
           Social LCOE = LCOE + (GWP_kg/MWh ÷ 1000)·SCC + Water_m3/MWh·price_water · EPBT = Embodied_MWh ÷ Annual_generation_MWh
         </p>
         <p className="hint">

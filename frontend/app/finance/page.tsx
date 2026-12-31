@@ -192,7 +192,7 @@ export default function FinancePage() {
           <NumField label="Salvage value" unit="fraction of CAPEX" value={f.salvage ?? 0} onChange={set("salvage")} step={0.01} />
         </div>
         <TechParamFields fields={tech.fields} values={params} onChange={(k, v) => setParams((p) => ({ ...p, [k]: v }))} />
-        <p className="formula" style={{ marginTop: 10 }}>
+        <p className="formula" tabIndex={0} style={{ marginTop: 10 }}>
           NPV = Σ CF_t/(1+r)^t · WACC = w_d·r_d·(1−τ) + w_e·r_e · DSCR = CFADS ÷ debt service · LLCR = PV(CFADS, loan life) ÷ debt outstanding
         </p>
       </div>
@@ -235,7 +235,7 @@ export default function FinancePage() {
           />
         </div>
       </div>
-      <div className="tablewrap">
+      <div className="tablewrap" tabIndex={0} role="region" aria-label={`Debt schedule and coverage for ${tech.label}`}>
         <table>
           <caption>Debt schedule &amp; coverage ({tech.label})</caption>
           <thead>

@@ -140,7 +140,7 @@ export default function RovPage() {
         <div className="btnrow">
           <button onClick={run}>Evaluate tree (backward induction)</button>
         </div>
-        <p className="formula" style={{ marginTop: 10 }}>
+        <p className="formula" tabIndex={0} style={{ marginTop: 10 }}>
           ENPV = max over decisions of E[ branch value ] · Option premium = ENPV − static NPV
         </p>
         <p className="hint">{r?.note}</p>
