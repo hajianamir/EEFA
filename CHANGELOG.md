@@ -219,3 +219,4 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - DEFECTS F2–F5 closure notes recorded (deps declared; correlations forwarded;
   vestigial header params removed; technology required on levelized payloads).
   F9/F10 remain open Low (user-deferred).
+- Commit `6ecb804` (Phase E re-audit + enforcement tests); gate 29/29 local; CI evidence recorded in `docs/milestones/phase-e-verification.md`.
