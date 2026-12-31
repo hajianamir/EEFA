@@ -165,6 +165,12 @@ jobs:
         working-directory: frontend
         run: npm run test
 
+      - name: Playwright failure annotations (api-visible diagnostics)
+        if: failure()
+        run: |
+          if [ -d frontend/test-results ]; then find frontend/test-results -name "*.png" -o -name "error-context.md" | head -20 | while IFS= read -r f; do echo "::error title=e2e-artifact::$f"; done; fi
+          if [ -f frontend/test-results/.last-run.json ]; then grep -o '"status": *"[^"]*"' frontend/test-results/.last-run.json | head -3 | while IFS= read -r l; do echo "::error title=e2e-last-run::$l"; done; fi
+
       - name: Upload evidence artifacts (screenshots, logs, coverage)
         if: always()
         uses: actions/upload-artifact@v4
@@ -244,6 +250,26 @@ jobs:
         run: |
           if not exist frontend\.next\BUILD_ID exit /b 1
           echo STAGE-OK: frontend build
+
+      - name: Backend/frontend log tails as annotations (failure diagnostics)
+        if: always()
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          foreach ($pair in @(@('logs\backend.log','backend-log'), @('logs\frontend.log','frontend-log'))) {
+            $path, $title = $pair
+            if (Test-Path $path) {
+              Get-Content $path -Tail 40 | ForEach-Object {
+                $msg = $_.Replace('%','%25').Replace(',','%2C').Replace(':','%3A')
+                Write-Output "::error title=$title::$msg"
+              }
+            } else { Write-Output "::error title=$title::$path missing" }
+          }
+          Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue |
+            Where-Object { $_.LocalPort -in 3000,8000 } |
+            ForEach-Object { Write-Output "::error title=listening::$($_.LocalAddress):$($_.LocalPort) pid=$($_.OwningProcess)" }
+          Get-Process -Name python,node -ErrorAction SilentlyContinue |
+            ForEach-Object { Write-Output "::error title=processes::$($_.ProcessName) pid=$($_.Id)" }
 
       - name: Smoke health endpoints
         shell: pwsh
