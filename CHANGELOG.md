@@ -75,6 +75,90 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - Single version truth: `backend/pyproject.toml` 1.4.0 feeds FastAPI/health/CLI; frontend package.json mirrors.
 - Tests: +16 Phase-B (auth, envelope, dispatcher, dead-letter, redaction, Alembic smoke, CLI version); legacy API tests migrated to real JWT logins. Suite 129 passed; ruff clean; import-linter 4/4 KEPT; coverage 84%. Milestone: `docs/milestones/phase-b-backend-hardening.md`.
 
+## Enforcement programme (post-1.7.0) — Phase A
+
+- **N5/D16**: split finance/valuation/carbon/risk single-file modules into
+  packages (formulas/service/schemas/__init__/tests); engine facade unchanged.
+- **D9**: build_cashflow validates carrier_savings keys/units against the
+  carrier registry (422 on unknown/mismatched); aggregate_savings finance-ready
+  keys are now carrier ids (was conflating aliases "water"/"gas").
+- **D33**: removed `if False else` MACRS dead branch + redundant proj_cfs pass;
+  deleted dead modules/schemas.py shim and modules/_template.py.
+- **F6**: coverage tests added; finance/valuation/carbon/risk/carriers packages
+  meet ≥85% lines / ≥75% branches. Suite 153 passed.
+- Evidence: docs/milestones/phase-A.md. Commit `f1326b0`.
+
+## Enforcement programme (post-1.7.0) — Phase B
+
+- **D21**: `main.py` split into a composition root + `backend/app/routers/`
+  package (system/calc/projects/reports/carriers/levelized/schemas/deps);
+  import-linter contract forbids routers depending on `app.main`.
+- **D20/D11/F5**: strict request models for all nine `/api/*` calculators
+  (`extra="forbid"`); `/api/lcoe` requires `technology` (no silent solar_pv
+  default) and rejects typo keys with 422.
+- **F3**: `/api/monte-carlo` forwards `correlations` and echoes
+  `correlations_used` (was silently dropped).
+- **F4**: removed vestigial `x_actor`/`x_user_role` header params; actor is
+  derived from JWT claims only (no functional spoof existed — corrected
+  finding, repositories._actor() already re-derived from JWT).
+- **Wired-or-removed**: `scripts/check_wired.py` import-graph reachability
+  gate added to the compliance gate (22/23; only D33 open by design).
+- **F2**: declared pyyaml/mypy/jsonschema/types-PyYAML; lockfile regenerated.
+- Evidence: docs/milestones/phase-B.md. Suite 160 passed. Commit `e054ff4`.
+
+## Enforcement programme (post-1.7.0) — Phase C
+
+- **D23/F8**: ESLint 9 flat config (next/core-web-vitals + typescript) +
+  Prettier installed; all 30 inert blanket `eslint-disable-line` comments
+  replaced with precise reasoned directives (2 unused removed); `lint`,
+  `format`, `test:unit`, `test` scripts added; lint + unit gates in the
+  compliance gate.
+- **D25**: NumField never propagates NaN (empty/invalid → 0 + aria-invalid
+  until valid; blur resyncs).
+- **D24**: NumField `error` prop → role="alert" message, aria-invalid,
+  aria-describedby association for hint + error.
+- **D26 nit**: ResultTable empty-state "No data" row.
+- **D28**: Clerk/Auth.js formal deviation recorded (STANDARDS.md +
+  CLAIMS_MATRIX row 14) — self-issued JWT+PBKDF2+RBAC instead; offline-first
+  rationale documented.
+- Render-phase state-reset fixes (dashboard/finance); F9/F10 tracked in
+  docs/DEFECTS.md. Evidence: docs/milestones/phase-C.md. Suite: 7 unit tests
+  passed (pre-fix 4 failed/3 passed); lint 0 errors; gate 25/26 (D33 by design).
+  Commits `712b771` (logic/tooling) + `03b2c11` (Prettier formatting).
+
+## Enforcement programme (post-1.7.0) — Phase D
+
+- **D31/D32/N6**: `.github/workflows/ci.yml` — ubuntu job mirroring the gate
+  (ruff/mypy/bandit/pip-audit/import-linter/check_wired/pytest+coverage/npm/
+  Playwright+axe/PostgreSQL-16 service smoke, evidence artifacts) and a
+  windows-latest start.bat smoke job uploading logs/bootstrap.log.
+- **F6 (full_strict)**: per-package coverage bar ≥85% lines / ≥75% branches
+  (`scripts/check_coverage.py`, in-gate); levelized 60.2%→88.3% branches,
+  savings 62.5%→100% via 28 new branch tests. Suite 194 passed.
+- **mypy**: --strict extended to all routers + main + engine (63 handler
+  annotations, engine __all__, types-reportlab/types-openpyxl declared).
+- **D32**: gate parses COMPLIANCE_REPORT.md test refs (phantom refs fail;
+  proving tests in test_phase_d_enforcement.py); F7 phase-E milestone
+  required; N7 changelog-hash gate check.
+- **N2/F1**: README truth pass (WCAG qualified, "Production-grade" removed);
+  CLAIMS_MATRIX renamed to docs/STANDARDS_CLAIMS_MATRIX.md with refs updated.
+- **D29/D30**: structured CITATIONS in assumptions.py (parity-tested vs YAML),
+  /api/assumptions serves citations, /help/assumptions registry page,
+  reports carry citation appendices (no raw JSON dumps).
+- **CI shakedown** (runs 52903448205→53024794056, both jobs green):
+  setuptools discovery for the editable install; uvloop
+  `sys_platform != "win32"` marker restored in the lockfile; CI Node
+  20→22 (jsdom@31 engines floor declared); start.bat `npm --prefix`
+  Windows ENOENT fixed via pushd; e2e strict-mode locators; axe fixes
+  (focusable scroll regions everywhere, Plotly staticPlot, real
+  CardTitle headings); Windows smoke relaunches servers in-step
+  (child processes die with the bootstrap step's tree on runners).
+- **Coverage bar extension** (user-approved): ≥85/75 now also over
+  `app/core`, `app/routers`, `app/main.py` (check_coverage.py buckets);
+  34 new tests in test_phase_d_coverage_ext.py lift core to 99.2/91.4,
+  routers to 99.0/96.1, main to 96.9/83.3. Suite 228 passed.
+- Evidence: docs/milestones/phase-D.md. Gate 28/29 (D33 by design). Commit 5c04c55.
+
 ## 1.7.0 — 2026-12-30 (Phase E: verification close-out & review readiness)
 
 - Static a11y audit vs claims matrix: skip link, focus rings, describedby,
@@ -116,3 +200,48 @@ Review feedback addressed: the platform was a single-page UI over one engine fil
 - Auth UX: `/login` page, JWT-aware API client (`lib/api.ts`) with unified error-envelope parsing and 401 re-login routing, route guard, current-user display from `/api/v1/me`; removed the misleading client-side role switcher (authority is the token role); Monte Carlo SSE uses `?access_token=`.
 - Playwright + axe-core E2E spec rewritten for the JWT flow (`npm run e2e`); execution pending a browser environment (recorded honestly, Phase D wires it into the compliance gate).
 - Version 1.5.0 across pyproject/frontend/health. Build: 26 routes; typecheck clean; full-stack smoke: login → cashflow NPV matches Phase-A golden; unauthenticated → 401. Milestone: `docs/milestones/phase-c-frontend-rebuild.md`.
+
+
+## Phase E — 2026-12-30 (defensibility re-audit, D33 closure)
+
+- Re-verified every `docs/VERIFICATION_REPORT.md` verdict against current code:
+  final dispositions **0 NOT FIXED / 0 CLAIM FALSE (open)**; N1/N3 closed as
+  confirmed-false audit claims. `docs/BLOCKERS.md` cleared → compliance gate
+  **29/29** (suite 243 passed).
+- Boundary validation hardened (D10): `_require` guards on 8 secondary calc
+  endpoints — missing payload keys now return the 422 validation envelope
+  instead of unhandled 500s (KeyError/TypeError); unknown kwargs → 422.
+  Failing-before 12 → passing-after in `backend/tests/test_phase_e_enforcement.py`.
+- Dead code removed (D33): `if False else` branch in `modules/rov.py`;
+  `_last_draws_by` NameError band-aid in `finance/service.py`;
+  `proj_cfs` placeholder pass rebuilt as a single-pass computation
+  (golden NPV 4444961.09 / minDSCR / balance 0.0 unchanged, pinned by tests).
+- DEFECTS F2–F5 closure notes recorded (deps declared; correlations forwarded;
+  vestigial header params removed; technology required on levelized payloads).
+  F9/F10 remain open Low (user-deferred).
+- Commit `6ecb804` (Phase E re-audit + enforcement tests); gate 29/29 local; CI evidence recorded in `docs/milestones/phase-e-verification.md`.
+
+## Phase F — 2026-12-30 (frontend typing + effects hygiene, F9/F10 closure)
+
+- **F9 closed:** eliminated all 143 explicit `any` annotations (25 files).
+  Typed API boundary: `frontend/lib/types.ts` response interfaces mirroring
+  backend JSON, generic `postJSON<T>`/`getJSON<T>`/`postRaw<T>`/`getRaw<T>`
+  in `lib/api.ts`, `errMsg()` narrowing for `catch (e: unknown)` blocks;
+  duplicated local fetch helpers in the levelized/savings pages migrated to
+  the shared typed helpers. `@typescript-eslint/no-explicit-any` raised
+  warn→error in `eslint.config.mjs` — `eslint .` clean, `tsc --strict`
+  0 errors, vitest 7 passed, production build green.
+- **F10 closed:** restructured all 18 `react-hooks/set-state-in-effect` sites
+  in 13 files — render-phase state adjustments (React docs pattern) replace
+  effect-driven resets; fetch-on-input effects set state only in promise
+  continuations with cancellation guards (stale responses dropped, so the
+  last-requested inputs always win); the forecast page's series-validation
+  message is derived state; the climate page's dead, result-discarding
+  `/api/portfolio` probe call was removed. Zero set-state-in-effect disable
+  directives remain; remaining exhaustive-deps suppressions are precise
+  trigger-only justifications.
+- Behaviour preserved throughout (plus two latent fixes surfaced by typing:
+  proforma page crash when the cash-flow tab was opened before first fetch
+  resolved; stale-response races on rapidly edited inputs). Playwright/axe
+  coverage runs in CI as before.
+- Commit `e8cda6c` (Phase F typing + effects restructure); gate 29/29 local; CI evidence in `docs/milestones/phase-f-frontend-hygiene.md`.

@@ -18,6 +18,12 @@ export class ApiError extends Error {
   }
 }
 
+/** Narrow an unknown thrown value to a display message (F9: replaces
+    `catch (e: any)` + `e.message` access patterns across pages). */
+export function errMsg(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
 function authHeaders(): Record<string, string> {
   const token = useStore.getState().token;
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -26,17 +32,27 @@ function authHeaders(): Record<string, string> {
 function handleUnauthorized() {
   useStore.getState().clearAuth();
   if (typeof window !== "undefined" && !window.location.pathname.startsWith("/login")) {
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- 401 handler lives outside React; full navigation resets in-memory state on auth expiry
     window.location.assign("/login");
   }
 }
 
+interface ApiErrorBody {
+  error?: { message?: unknown; field_errors?: unknown; request_id?: unknown };
+  detail?: unknown;
+}
+
+function isFieldError(x: unknown): x is { loc: string; msg: string; type?: string } {
+  return typeof x === "object" && x !== null && "loc" in x && "msg" in x;
+}
+
 async function toApiError(r: Response): Promise<ApiError> {
-  const j: any = await r.json().catch(() => ({}));
+  const j = (await r.json().catch(() => ({}))) as ApiErrorBody;
   const err = j?.error;
   if (err && typeof err.message === "string") {
-    const fields: ApiError["fieldErrors"] = Array.isArray(err.field_errors) ? err.field_errors : [];
-    const suffix = fields.length ? ` (${fields.map(f => `${f.loc}: ${f.msg}`).join("; ")})` : "";
-    return new ApiError(`${err.message}${suffix}`, r.status, fields, err.request_id);
+    const fields: ApiError["fieldErrors"] = Array.isArray(err.field_errors) ? err.field_errors.filter(isFieldError) : [];
+    const suffix = fields.length ? ` (${fields.map((f) => `${f.loc}: ${f.msg}`).join("; ")})` : "";
+    return new ApiError(`${err.message}${suffix}`, r.status, fields, typeof err.request_id === "string" ? err.request_id : undefined);
   }
   const d = j?.detail;
   return new ApiError(typeof d === "string" ? d : `Request failed (${r.status})`, r.status);
@@ -52,20 +68,38 @@ export async function apiFetch(url: string, init: RequestInit = {}): Promise<Res
   return r;
 }
 
-export async function postJSON(url: string, payload: any) {
+export async function postJSON<T = unknown>(url: string, payload: unknown): Promise<T> {
   const r = await apiFetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ payload }),
   });
   if (!r.ok) throw await toApiError(r);
-  return r.json().catch(() => ({}));
+  return (await r.json().catch(() => ({}))) as T;
 }
 
-export async function getJSON(url: string) {
+export async function getJSON<T = unknown>(url: string): Promise<T> {
   const r = await apiFetch(url);
   if (!r.ok) throw await toApiError(r);
-  return r.json().catch(() => ({}));
+  return (await r.json().catch(() => ({}))) as T;
+}
+
+/** POST without the {payload} wrapper (levelized/carriers v1 routers take
+    the body directly). Errors throw the same ApiError as postJSON. */
+export async function postRaw<T = unknown>(url: string, body: unknown): Promise<T> {
+  const r = await apiFetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  if (!r.ok) throw await toApiError(r);
+  return (await r.json().catch(() => ({}))) as T;
+}
+
+export async function getRaw<T = unknown>(url: string): Promise<T> {
+  const r = await apiFetch(url);
+  if (!r.ok) throw await toApiError(r);
+  return (await r.json().catch(() => ({}))) as T;
 }
 
 export interface LoginResponse {

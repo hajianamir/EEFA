@@ -1,41 +1,62 @@
-# Phase E milestone — verification close-out & review readiness
+# Phase E milestone — defensibility re-audit (2026-12-30)
 
-Date: 2026-12-30 · Version: 1.7.0 · Suite: **136 passed** ·
-`scripts/check_compliance.py` exit 0 (22/22).
+Scope (approved `proceed_e`): re-verify every verdict in
+`docs/VERIFICATION_REPORT.md` against current code; drive NOT FIXED and CLAIM
+FALSE (open) to zero; clear `docs/BLOCKERS.md` (gate D33 → 29/29).
 
-Phase E executed everything verifiable inside this sandbox against the
-Phase A–D deliverable and hardened what could be verified statically. Two
-items are environment-bound and recorded honestly below (with evidence) —
-not silently skipped.
+## Code fixes (failing-before → passing-after)
 
-## Executed in Phase E
+New suite `backend/tests/test_phase_e_enforcement.py`: **12 failed pre-fix →
+15 passed post-fix**.
 
-| Check | Result |
-|---|---|
-| Browser availability probe (Playwright/axe execution) | **Blocked by sandbox egress**: no system browser, no cached Playwright browsers, and `cdn.playwright.dev` unreachable (curl http=000, exit 35 — hostoutside the sandbox allowlist). The spec itself was statically re-verified: every asserted UI string still matches current code (dashboard heading/`API v…` pill, savings carrier display names from the backend registry, `levelized.completed` toast, comparable-column caption) |
-| Static a11y audit vs CLAIMS_MATRIX row 13 | Skip link ✓, `:focus-visible` rings + primitive rings ✓, `aria-describedby` (Field component, login, LCOE, help) ✓, chart `role="img"`+`aria-label` ✓, `aria-current="page"` ✓. One gap fixed: nav links were 38px → raised to 40px; switch 24px height documented as meeting WCAG 2.5.8 AA minimum (24px), claims wording corrected |
-| `start.bat` static audit | **Three defects found & fixed**: (1) `:refreshpath` subroutine was called but never defined — a clean host installing Node via winget would break; subroutine added. (2) `backend/requirements.lock` was a stale pre-Phase-B freeze (missing sqlalchemy/alembic/psycopg/PyJWT/typer/pydantic-settings → backend would crash on clean-host import); regenerated from the current venv (85 pins, dev-only gate tools excluded). (3) Added explicit Python ≥3.11 floor check matching `requires-python`, with a clear error message |
-| `stop.bat` audit | Correct as-is (netstat PID token parse, port-scoped kill, data preserved) |
-| Docs claims sweep | ARCHITECTURE.md corrected (Recharts→Plotly; `x-user-role`→JWT claims — both stale since Phases B/C); README architecture blurb updated to the Phase-B layout; README WCAG line qualified to match CLAIMS_MATRIX row 13 PARTIAL status |
-| Full compliance gate | 22/22 PASS at 1.7.0 (registry parity, version truth, API probe, pytest+coverage, ruff, mypy --strict, bandit, pip-audit w/ documented pillow exception, npm audit/typecheck/build, import-linter) |
-| Live full-stack smoke | Frontend `/login` renders; proxied `/api/v1/health` = 1.7.0; analyst login token issued; unauthenticated cashflow → 401; golden cashflow NPV **4,444,961.09**, minDSCR 2.1580460687691394, balance check 0.0 |
+- **D10 boundary validation:** secondary calc endpoints (`/api/rov`,
+  `/api/mcda`, `/api/portfolio`, `/api/forecast`, `/api/narrative`,
+  `/api/environmental`, `/api/climate`, `/api/dispatch`) returned unhandled
+  HTTP 500 (KeyError/TypeError) on payloads missing required keys. Added
+  `_require()` guards in `routers/calc.py` (+ TypeError→422 adapters for the
+  kwargs-forwarding endpoints): missing keys and unknown kwargs now return
+  the 422 validation envelope. Valid payloads still 200 (pinned by test).
+- **D33 dead code:**
+  - `modules/rov.py`: removed dead `... if False else ...` conditional in
+    chance-node EV (the untaken branch was never evaluated; semantics pinned
+    by `test_rov_chance_ev_semantics_pinned`).
+  - `modules/finance/service.py`: removed the `_last_draws_by`
+    try/except NameError band-aid (`# noqa: F821`) — the debt loop
+    (`range(8)`) always assigns `draws_by`/`fees_by`; direct assignment now.
+  - `proj_cfs`: placeholder-`0.0` pass + overwrite replaced by a single-pass
+    build (identical values; construction-period t=0 seed retained).
+- Goldens unchanged: NPV 4444961.09, minDSCR 2.1580460687691394, balance 0.0.
 
-## Environment-bound (pending external hosts — tracked, not claimed)
+## Re-audit results
 
-1. **Playwright + axe execution** — run `npx playwright install chromium && npx playwright test`
-   in CI or on a dev machine with the backend/frontend up (spec:
-   `frontend/tests/e2e.spec.ts`; covers auth flow, RBAC spoof, axe WCAG 2A/AA
-   scans of login/dashboard/finance/LCOE/governance/savings/levelized).
-2. **Windows clean-host `start.bat` run** — Win10/11 with winget; expected to
-   now succeed end-to-end after the Phase-E fixes (verify once).
-3. **Live PostgreSQL server run** — code path is driver-complete and
-   SQLite-verified; point `EEFA_DB=postgresql+psycopg://…` at a real server
-   (Alembic migration + smoke) when one is available.
+Final dispositions are tabulated in `docs/VERIFICATION_REPORT.md`
+("Phase E re-verification — final dispositions"):
 
-## Review readiness
+- **NOT FIXED: 0** (N5 fixed by Phase A module packages).
+- **CLAIM FALSE (open): 0** — N1/N3 and the §2.1 audit claims confirmed false
+  against current code and closed without code change; N3 additionally has
+  Windows CI execution evidence.
+- **PARTIALLY FIXED remaining: 0** — all 17 partials resolved in Phases A–E;
+  five carry documented asterisked residuals (D16 centralized migrations,
+  D23 approved Clerk deviation, D30 code→YAML citation direction, N6
+  screenshots retained as CI artifacts, N7 pre-convention CHANGELOG entries).
+- `docs/DEFECTS.md`: closure notes recorded for F2–F5 (deps declared;
+  correlations forwarded; vestigial `x_actor`/`x_user_role` params removed,
+  JWT-claims-only authz; `technology` required on levelized payloads).
+  F9 (explicit-`any` typing debt) and F10 (set-state-in-effect refactors)
+  remain open Low — user-deferred.
 
-All remediation phases A–E are complete (D1–D33). Open items are exactly the
-three environment-bound verifications above, tracked in
-`docs/CLAIMS_MATRIX.md` as PARTIAL rows 13–15 with the unblocking condition
-stated. `docs/BLOCKERS.md` remains empty per the D33 definition (no defect
-blocks the deliverable; these are external-environment verifications).
+## Evidence runs
+
+- Full suite: **243 passed** (228 + 15 Phase E).
+- Coverage gate PASS, all 10 buckets ≥85 lines / ≥75 branches: finance
+  91.5/77.4, valuation 94.1/84.4, risk 90.5/79.1, carbon 95.7/81.8, carriers
+  95.6/88.8, levelized 97.0/88.3, savings 100/100, core 99.2/91.4, routers
+  98.5/95.8, main 96.9/83.3.
+- CI (pre-Phase-E commits, same tree semantics): runs 53024794056,
+  53025966329, 53034893159 — both jobs GREEN (ubuntu verify incl.
+  PostgreSQL 16 + Playwright/axe; Windows `start.bat` smoke).
+- CI on the Phase E tree itself (`b791bef`): run **53036453171** —
+  both jobs GREEN (ubuntu verify incl. PostgreSQL 16 + Playwright/axe;
+  Windows `start.bat` smoke).
+- Compliance gate: **29/29 PASS** (D33 cleared with `docs/BLOCKERS.md`).

@@ -1,16 +1,24 @@
 "use client";
 import dynamic from "next/dynamic";
-import type { ComponentType } from "react";
+import type { CSSProperties, ComponentType } from "react";
 
 /** Plotly chart wrapper (Phase C, D23: Plotly replaces Recharts).
     Loaded client-only (Plotly accesses window). Every chart carries a
     text alternative via role="img" + aria-label (WCAG 1.1.1), and layout
     text describes axes/units so the chart is understandable without color. */
-const Plot = dynamic(() => import("react-plotly.js"), { ssr: false }) as unknown as ComponentType<any>;
+interface PlotProps {
+  data: unknown[];
+  layout?: Record<string, unknown>;
+  config?: Record<string, unknown>;
+  useResizeHandler?: boolean;
+  style?: CSSProperties;
+}
+
+const Plot = dynamic(() => import("react-plotly.js"), { ssr: false }) as unknown as ComponentType<PlotProps>;
 
 export interface ChartProps {
-  data: any[];
-  layout?: Record<string, any>;
+  data: unknown[];
+  layout?: Record<string, unknown>;
   ariaLabel: string;
   height?: number;
   className?: string;
@@ -31,7 +39,7 @@ export function Chart({ data, layout = {}, ariaLabel, height = 260, className }:
           hovermode: "closest",
           ...layout,
         }}
-        config={{ displaylogo: false, responsive: true, scrollZoom: false }}
+        config={{ displaylogo: false, responsive: true, scrollZoom: false, staticPlot: true }}
         useResizeHandler
         style={{ width: "100%" }}
       />

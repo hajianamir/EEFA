@@ -1,3 +1,4 @@
+from pathlib import Path
 """Phase-A remediation regression tests (D1-D15).
 
 One or more tests per defect. Reference anchors:
@@ -6,7 +7,7 @@ One or more tests per defect. Reference anchors:
 - Textbook IRR/XIRR cases, annuity identities.
 """
 import sys, json
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import pytest
 from app import engine as e
 from app.modules.savings import aggregate_savings
@@ -42,7 +43,8 @@ def test_d1_aggregate_measure_capex_reaches_finance():
 
 
 def test_d1_measure_capex_later_year():
-    inp = {**BASE, "carrier_savings": {"x": {"qty_saved": 100.0, "unit_price": 10.0, "capex_measure_usd": 20000}},
+    # D9: registered carrier id (was free-form "x", which the old contract silently accepted)
+    inp = {**BASE, "carrier_savings": {"electricity": {"qty_saved": 100.0, "unit_price": 10.0, "capex_measure_usd": 20000}},
            "saving_measure_year": 5}
     r = e.build_cashflow(inp)
     assert r["indicators"]["capex_measure_usd"] == pytest.approx(20000)
@@ -353,8 +355,8 @@ def test_d15_carbon_direct_measurement_must_be_explicit():
 
 def test_d15_registry_validates_against_json_schema_and_caps():
     import yaml, jsonschema
-    reg = yaml.safe_load(open("docs/carbon/methodologies.yaml", encoding="utf-8"))
-    schema = json.load(open("docs/carbon/methodologies.schema.json", encoding="utf-8"))
+    reg = yaml.safe_load(open(Path(__file__).resolve().parents[2] / "docs/carbon/methodologies.yaml", encoding="utf-8"))
+    schema = json.load(open(Path(__file__).resolve().parents[2] / "docs/carbon/methodologies.schema.json", encoding="utf-8"))
     jsonschema.validate(reg, schema)
     for rec in reg["methodologies"]:
         for field in ("methodology_id", "name", "approval_body", "source_url", "applicability"):

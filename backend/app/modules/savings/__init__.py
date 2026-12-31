@@ -24,12 +24,14 @@ def carrier_savings(baseline: dict[str, Any], project: dict[str, Any], prices: d
     out["total_annual_money_saved"] = total
     return out
 
-_FINANCE_KEY = {"electricity": "electricity", "gas_natural": "gas", "heat": "heat", "cooling": "cooling"}
-
 def _finance_key(carrier_id: str) -> str:
-    if carrier_id.startswith("water_"): return "water"
-    if carrier_id.startswith("fuel_"): return carrier_id
-    return _FINANCE_KEY.get(carrier_id, carrier_id)
+    # D9 (enforcement): the finance-ready key IS the carrier id. The pre-split
+    # aliases ("water", "gas") conflated distinct registered carriers (e.g.
+    # water_seawater + water_well) into one finance line and produced keys
+    # that are not carrier ids at all. Per-carrier lines keep every carrier
+    # separate; the merge branch below then only combines duplicate items of
+    # the SAME carrier (same driver/unit, money reconciles exactly).
+    return carrier_id
 
 def aggregate_savings(items: list[dict[str, Any]], carbon_price_usd_t: float = 50.0) -> dict[str, Any]:
     """items: [{carrier_id, values:{...}}]. Returns breakdown + finance/carbon/VALCOE coupling."""

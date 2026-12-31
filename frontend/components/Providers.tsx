@@ -19,7 +19,7 @@ export default function Providers({ children }: { children: ReactNode }) {
           },
           mutations: { retry: false },
         },
-      })
+      }),
   );
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }

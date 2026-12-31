@@ -12,7 +12,7 @@ def mcda(criteria_scores: dict[str, dict[str, float]], weights: dict[str, float]
     ranked = sorted(scores.items(), key=lambda kv: -kv[1])
     return {"weights_normalised": w, "scores": scores, "ranking": [{"rank": i+1, "alternative": a, "score": s} for i,(a,s) in enumerate(ranked)]}
 
-def portfolio_optimize(projects: list[dict[str, Any]], budget_usd: Any) -> Any:
+def portfolio_optimize(projects: list[dict[str, Any]], budget_usd: Any) -> dict[str, Any]:
     """Greedy NPV-per-capex knapsack (exact brute-force when <=20 projects)."""
     ids = list(range(len(projects)))
     def npv_of(i: Any) -> Any: return float(projects[i].get("npv_usd", 0))

@@ -1,6 +1,7 @@
 """Verify the modular structure (Sec 10): each package importable with its public API."""
+from pathlib import Path
 import sys
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import pytest
 from app.modules import MODULES, assumptions, valuation, finance, savings, carbon, risk, rov, environmental, operations, climate, decision, connectors, reporting
 

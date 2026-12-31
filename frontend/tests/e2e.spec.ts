@@ -44,7 +44,7 @@ test.describe("Phase C — WCAG 2.2 AA audits (axe-core)", () => {
   test("login page has no axe violations", async ({ page }) => {
     await page.goto("/login");
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-    expect(results.violations).toEqual([]);
+    expect(results.violations, `axe violations: ${JSON.stringify(results.violations.map((v) => v.id))}`).toEqual([]);
   });
 
   test("dashboard has no axe violations", async ({ page }) => {
@@ -52,7 +52,7 @@ test.describe("Phase C — WCAG 2.2 AA audits (axe-core)", () => {
     await page.goto("/");
     await expect(page.getByText(/API v/)).toBeVisible({ timeout: 15_000 });
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-    expect(results.violations).toEqual([]);
+    expect(results.violations, `axe violations: ${JSON.stringify(results.violations.map((v) => v.id))}`).toEqual([]);
   });
 
   test("finance and LCOE modules have no axe violations", async ({ page }) => {
@@ -61,19 +61,21 @@ test.describe("Phase C — WCAG 2.2 AA audits (axe-core)", () => {
       await page.goto(path);
       await page.waitForTimeout(1500);
       const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-      expect(results.violations, `violations on ${path}: ${JSON.stringify(results.violations.map(v => v.id))}`).toEqual([]);
+      expect(results.violations, `violations on ${path}: ${JSON.stringify(results.violations.map((v) => v.id))}`).toEqual([]);
     }
   });
 });
 
 test.describe("Addendum A — multi-carrier savings tab", () => {
-  test.beforeEach(async ({ page }) => { await login(page); });
+  test.beforeEach(async ({ page }) => {
+    await login(page);
+  });
   test("select carriers, live preview, professional calculation, scenario save", async ({ page }) => {
     await page.goto("/savings");
     await expect(page.getByRole("heading", { name: /Multi-Carrier/i })).toBeVisible();
     // Generic water must not exist; source-specific water cards do.
-    await expect(page.getByText("Water — Seawater (desalination)")).toBeVisible();
-    await expect(page.getByText("Water — Well (groundwater)")).toBeVisible();
+    await expect(page.getByText("Water — Seawater (desalination)").first()).toBeVisible();
+    await expect(page.getByText("Water — Well (groundwater)").first()).toBeVisible();
     // Toggle compressed air on -> schema-driven fields appear (specific power).
     await page.getByLabel(/Include Compressed Air/).check();
     await expect(page.getByLabel(/Baseline specific power/)).toBeVisible();
@@ -85,12 +87,14 @@ test.describe("Addendum A — multi-carrier savings tab", () => {
     await page.getByRole("button", { name: /Save as Scenario/ }).click();
     await expect(page.getByText(/Scenario saved/)).toBeVisible({ timeout: 15_000 });
     const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+    expect(results.violations, `axe violations: ${JSON.stringify(results.violations.map((v) => v.id))}`).toEqual([]);
   });
 });
 
 test.describe("Addendum B — Levelized Costs tab", () => {
-  test.beforeEach(async ({ page }) => { await login(page); });
+  test.beforeEach(async ({ page }) => {
+    await login(page);
+  });
   test("metric selector, live preview, chaining context, save scenario, export", async ({ page }) => {
     await page.goto("/levelized");
     await expect(page.getByRole("heading", { name: /Levelized Costs/ })).toBeVisible();
@@ -99,14 +103,14 @@ test.describe("Addendum B — Levelized Costs tab", () => {
       await expect(page.getByRole("radio", { name }).first()).toBeVisible();
     }
     // Switch to LCOW: mandatory source-type selector renders with SWRO preset path
-    await page.getByRole("radio", { name: /LCOW/ }).click();
+    await page.getByRole("radio", { name: /LCOW/ }).first().click();
     await expect(page.getByLabel(/Water source type/)).toBeVisible();
     // Unit toggle exists on capacity field
     await expect(page.getByLabel(/Unit for Plant capacity/)).toBeVisible();
     // Live preview KPI appears
     await expect(page.getByText(/Levelized Cost of Water \(levelized\)/).first()).toBeVisible({ timeout: 15_000 });
     // LCOEx panel always shows reference environment context inputs
-    await page.getByRole("radio", { name: /LCOEx/ }).click();
+    await page.getByRole("radio", { name: /LCOEx/ }).first().click();
     await expect(page.getByLabel(/Reference environment T0/)).toBeVisible();
     // Professional calculation + save
     await page.getByRole("button", { name: /Run Professional Calculation/ }).click();
@@ -116,6 +120,18 @@ test.describe("Addendum B — Levelized Costs tab", () => {
     // Cross-metric comparison renders the LCOEx column
     await expect(page.getByText(/thermodynamically comparable column/)).toBeVisible();
     const results = await new AxeBuilder({ page }).analyze();
-    expect(results.violations).toEqual([]);
+    expect(results.violations, `axe violations: ${JSON.stringify(results.violations.map((v) => v.id))}`).toEqual([]);
+  });
+});
+
+test.describe("Phase D — assumptions & citations registry (D29)", () => {
+  test("registry page renders cited defaults from the API", async ({ page }) => {
+    await login(page);
+    await page.goto("/help/assumptions");
+    await expect(page.getByRole("heading", { name: /Assumptions & citations registry/i })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/OECD-NEA\/EPRI|IRENA/).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("columnheader", { name: /Citation/ })).toBeVisible();
+    const results = await new AxeBuilder({ page }).analyze();
+    expect(results.violations, `axe violations: ${JSON.stringify(results.violations.map((v) => v.id))}`).toEqual([]);
   });
 });

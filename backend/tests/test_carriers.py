@@ -3,8 +3,9 @@
 Expected values are hand-computed from the cited published defaults
 (see docs/STANDARDS.md §Addendum and docs/help/carriers/).
 """
+from pathlib import Path
 import sys
-sys.path.insert(0, "backend")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "backend"))
 import pytest
 from app.modules.carriers import CARRIER_REGISTRY, get_carrier, list_carriers
 from app.modules.savings import aggregate_savings
@@ -165,7 +166,7 @@ def test_aggregate_totals_and_finance_ready():
     agg = aggregate_savings(_items(), carbon_price_usd_t=50)
     assert agg["totals"]["year1_savings_usd"] > 0
     fr = agg["finance_ready_carrier_savings"]
-    assert set(fr) == {"electricity","water","gas"}
+    assert set(fr) == {"electricity","water_seawater","gas_natural"}  # D9: finance keys are carrier ids, never group aliases
     # finance-ready money must reconcile with year-1 savings
     assert sum(v["annual_money_saved"] for v in fr.values()) == approx(agg["totals"]["year1_savings_usd"], rel=0.001)
     assert agg["carbon_coupling"]["carbon_revenue_usd_per_year"] > 0

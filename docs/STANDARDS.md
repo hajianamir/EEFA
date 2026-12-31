@@ -20,10 +20,16 @@ verifies it. Full research notes: `docs/RESEARCH_FOUNDATION.md`.
 | GRI Standards | current | Reporting | Sustainability indicators surfaced (GWP, water, carbon credits) in reports | environmental report section |
 | ISO/IEC 25010 | current | Whole system | Modularity, testability, documented public APIs | pytest suite structure |
 
+## Formal deviations
+
+| Mandate | Decision (2026-12-30, approver) | Implemented instead | Rationale |
+|---|---|---|---|
+| Clerk / Auth.js authentication (original brief) | **Deviation approved** — do not adopt | Self-issued HS256 JWT + PBKDF2 (240k iterations) + RBAC (analyst/reviewer/manager) in `backend/app/core/security.py` | EEFA is an offline, single-machine Windows application (`start.bat`, local SQLite/Postgres). Clerk is an external SaaS (account, network dependency, vendor lock-in) and contradicts the offline-first design. Auth.js (self-hostable) was considered; the JWT implementation already provides login, role claims, 401/403 semantics and audit attribution with test coverage, so swapping providers would be churn with no requirement change. Revisit trigger: a hosted multi-tenant deployment requirement. |
+
 ## Library licenses (pinned stack)
 
 fastapi (MIT) · uvicorn (BSD) · pydantic (MIT) · openpyxl (MIT) · python-docx (MIT) ·
-reportlab (BSD) · pytest (MIT) · httpx (BSD) · next/react (MIT) · recharts (MIT) ·
+reportlab (BSD) · pytest (MIT) · httpx (BSD) · next/react (MIT) · plotly.js-dist-min (MIT) ·
 zustand (MIT) · typescript (Apache-2.0). Optional/not-pinned with justification:
 numpy-financial (latest needs Python ≥3.13 → native implementation used instead),
 PyPSA/PuLP/statsmodels/Prophet/pvlib/web3.py (registry extension points, fallbacks shipped).

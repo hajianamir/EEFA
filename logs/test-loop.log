@@ -27,3 +27,19 @@ docs truth pass (ARCHITECTURE/README). Playwright CDN blocked in sandbox (http=0
 scripts/check_compliance.py: 22/22 PASS at 1.7.0 (see final run below if re-run).
 Live smoke: health 1.7.0, NPV 4444961.09, minDSCR 2.1580460687691394, balance 0.0.
 === PHASE E DONE — ALL PHASES COMPLETE ===
+
+=== ENFORCEMENT PHASE A (2026-12-30) ===
+Failing-before: new package suites 3 failed (D9 x2, D33) / 14 passed on pre-fix code.
+After split+D9+D33: 153 passed (136 legacy + 17 new); ruff clean; mypy --strict clean (38 files);
+import-linter 4/4 KEPT. Live smoke: NPV 4444961.09 / minDSCR 2.1580460687691394 / balance 0.0;
+D9 unknown carrier -> HTTP 422. Coverage pkg aggregates: finance 91.6/77.2, valuation 95.2/83.3,
+carbon 96.4/81.8, risk 90.0/76.1, carriers 95.4/87.8 (levelized branches 60.2 -> Phase D).
+Gate: D33 check FAILS by design (open B-E blockers). See docs/milestones/phase-A.md.
+=== PHASE A DONE (paused at milestone gate) ===
+2026-12-30 Phase B enforcement: 160 passed (153 prior + 7 new), gate 22/23 (only D33 open Phase C-E by design)
+2026-12-30 Phase C enforcement: vitest 7 passed (pre-fix 4F/3P), eslint 0 errors (143 F9 any-warnings), gate 24/25 (only D33 open Phase D-E by design)
+2026-12-30 Phase D enforcement: 194 passed, coverage bar PASS (levelized 88.3% br, savings 100%), mypy strict routers clean, gate 28/29 (only D33 open Phase E by design); ci.yml authored, first Actions run pending observation
+2026-12-30 Phase D close-out: CI run 53024794056 both jobs GREEN (ubuntu gates+Playwright/axe+PostgreSQL smoke; windows start.bat smoke). Local gate 28/29 (D33 only, by design). 194 passed. Test files anchored to __file__ (cwd-independent).
+2026-12-30 Phase D extension: coverage bar extended to core/routers/main (≥85/75 in-gate); 34 tests, suite 228 passed; core 99.2/91.4 routers 99.0/96.1 main 96.9/83.3; gate 28/29 (D33 only)
+2026-12-30 Phase E: pytest 243 passed; coverage gate PASS (10 buckets >=85/75); compliance gate 29/29; test_phase_e_enforcement 15 passed (12 failing-before)
+2026-12-30 Phase F: eslint 0 problems (no-explicit-any=error), tsc strict 0 errors, vitest 7 passed, next build green; F9 143->0 explicit any, F10 18->0 set-state-in-effect directives
