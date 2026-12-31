@@ -50,7 +50,9 @@ export default function LoginPage() {
           <span className="mb-2 grid h-12 w-12 place-items-center rounded-2xl bg-primary text-primary-foreground" aria-hidden="true">
             <Zap className="h-6 w-6" />
           </span>
-          <CardTitle className="text-2xl">EEFA sign-in</CardTitle>
+          <CardTitle as="h1" className="text-2xl">
+            EEFA sign-in
+          </CardTitle>
           <CardDescription>
             Energy Economy &amp; Financial Analysis — sign in with your assigned account. Your role (analyst, reviewer, manager, admin) is granted by the server
             token.
