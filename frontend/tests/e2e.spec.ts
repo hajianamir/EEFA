@@ -103,14 +103,14 @@ test.describe("Addendum B — Levelized Costs tab", () => {
       await expect(page.getByRole("radio", { name }).first()).toBeVisible();
     }
     // Switch to LCOW: mandatory source-type selector renders with SWRO preset path
-    await page.getByRole("radio", { name: /LCOW/ }).click();
+    await page.getByRole("radio", { name: /LCOW/ }).first().click();
     await expect(page.getByLabel(/Water source type/)).toBeVisible();
     // Unit toggle exists on capacity field
     await expect(page.getByLabel(/Unit for Plant capacity/)).toBeVisible();
     // Live preview KPI appears
     await expect(page.getByText(/Levelized Cost of Water \(levelized\)/).first()).toBeVisible({ timeout: 15_000 });
     // LCOEx panel always shows reference environment context inputs
-    await page.getByRole("radio", { name: /LCOEx/ }).click();
+    await page.getByRole("radio", { name: /LCOEx/ }).first().click();
     await expect(page.getByLabel(/Reference environment T0/)).toBeVisible();
     // Professional calculation + save
     await page.getByRole("button", { name: /Run Professional Calculation/ }).click();
